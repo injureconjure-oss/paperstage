@@ -1,0 +1,96 @@
+package app.paper.navigation
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.paper.LaunchRequest
+import app.paper.PaperApp
+import app.paper.core.theme.ThemeSettings
+import app.paper.draw.DrawingScreen
+import app.paper.editor.EditorScreen
+import app.paper.editor.EditorViewModel
+import app.paper.notes.HomeViewModel
+import app.paper.ui.appearance.AppearanceScreen
+import app.paper.ui.common.rememberBg
+import app.paper.ui.dashboard.DashboardScreen
+import app.paper.ui.home.HomeScreen
+import app.paper.ui.media.MediaGalleryScreen
+
+private enum class Tab(val label: String) { DASH("Лента"), NOTES("Заметки"), MEDIA("Медиа"), PAPER("Оформление") }
+
+@Composable
+fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSettings) -> Unit) {
+    val app = LocalContext.current.applicationContext as PaperApp
+    // Restores the last opened note after the process was killed or the phone restarted.
+    var editing by rememberSaveable { mutableStateOf(app.prefs.getString("lastNote", null)) }
+    var drawTarget by rememberSaveable { mutableStateOf<String?>(null) } // "" = new drawing, otherwise attachment id
+    var startAction by rememberSaveable { mutableStateOf<String?>(null) }
+    var openGen by rememberSaveable { mutableIntStateOf(0) } // a fresh editor per opening, so widget changes are never overwritten
+    var tab by rememberSaveable { mutableStateOf(Tab.DASH) }
+
+    fun openNote(id: String) { app.prefs.edit().putString("lastNote", id).apply(); openGen++; drawTarget = null; editing = id }
+    fun closeNote() { app.prefs.edit().remove("lastNote").apply(); editing = null; drawTarget = null; startAction = null }
+
+    // Requests coming from widgets (new note, audio, photo, checklist, open a note) and from the feed.
+    val req by app.launch.collectAsState()
+    LaunchedEffect(req) {
+        val r: LaunchRequest = req ?: return@LaunchedEffect
+        app.launch.value = null
+        when (r.action) {
+            "OPEN" -> r.noteId?.let { openNote(it) }
+            "NEW", "AUDIO", "PHOTO", "CHECKLIST" -> { val id = app.notes.create(); startAction = r.action; openNote(id) }
+            else -> { closeNote(); tab = Tab.DASH }
+        }
+    }
+
+    val evm: EditorViewModel? = editing?.let { id ->
+        viewModel<EditorViewModel>(key = "editor-$id-$openGen", factory = viewModelFactory { initializer { EditorViewModel(app.notes, id, app.prefs) } })
+    }
+    val route = when { editing == null -> "home"; drawTarget != null -> "draw"; else -> "edit" }
+
+    Crossfade(targetState = route, label = "route") { r ->
+        when (r) {
+            "edit" -> evm?.let { EditorScreen(it, startAction, { startAction = null }, onBack = { closeNote() }, onDraw = { att -> drawTarget = att }) }
+            "draw" -> evm?.let { e ->
+                val bgId = e.state.collectAsState().value.backgroundId
+                DrawingScreen(
+                    noteId = e.noteId, attachmentId = drawTarget?.ifEmpty { null }, background = rememberBg(e.noteId, bgId),
+                    onClose = { drawTarget = null },
+                    onSaved = { att, isNew -> if (isNew) e.insertDrawing(att) else e.touch(); drawTarget = null }
+                )
+            }
+            else -> Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                bottomBar = {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant, tonalElevation = 0.dp) {
+                        Tab.values().forEach { t ->
+                            NavigationBarItem(selected = tab == t, onClick = { tab = t },
+                                icon = { Icon(when (t) { Tab.DASH -> Icons.Outlined.Dashboard; Tab.NOTES -> Icons.Outlined.StickyNote2; Tab.MEDIA -> Icons.Outlined.PermMedia; Tab.PAPER -> Icons.Outlined.Texture }, t.label) },
+                                label = { Text(t.label) })
+                        }
+                    }
+                }
+            ) { pad ->
+                Box(Modifier.padding(pad)) {
+                    when (tab) {
+                        Tab.DASH -> DashboardScreen(onOpen = { openNote(it) }, onAction = { app.launch.value = LaunchRequest(it, null) })
+                        Tab.NOTES -> HomeScreen(vm, onOpen = { openNote(it) })
+                        Tab.MEDIA -> MediaGalleryScreen(onOpen = { openNote(it) })
+                        Tab.PAPER -> AppearanceScreen(settings, onSettings)
+                    }
+                }
+            }
+        }
+    }
+}

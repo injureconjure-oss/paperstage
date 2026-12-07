@@ -1,0 +1,323 @@
+package app.paper.editor
+
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import app.paper.media.*
+import app.paper.ui.common.*
+import kotlinx.coroutines.launch
+import java.io.File
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.paper.backgrounds.*
+import app.paper.draw.DrawingStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> Unit, onBack: () -> Unit, onDraw: (String) -> Unit) {
+    val st by vm.state.collectAsState()
+    val ns = st.style
+    val bg = if (ns.decor) rememberBg(vm.noteId, st.backgroundId) else null
+    val surface = MaterialTheme.colorScheme.background
+    val bgColor = if (bg == null) surface else if (bg.isDark) Color(0xFF222222) else Color(0xFFEEEEEE)
+    val autoColor = if (bg == null) MaterialTheme.colorScheme.onSurface else Contrast.ensure(bg.defaultText, bgColor)
+    val textColor = ns.color?.let { Contrast.ensure(Color(it), bgColor) } ?: autoColor
+    var sheet by remember { mutableStateOf(false) }
+    var recorder by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    fun importAll(uris: List<Uri>, cleanup: File? = null) {
+        scope.launch {
+            uris.forEach { u ->
+                val m = withContext(Dispatchers.IO) { runCatching { AttachmentStore.importUri(ctx, vm.noteId, u) }.getOrNull() }
+                if (m != null) vm.insertAttachment(m)
+            }
+            cleanup?.delete()
+        }
+    }
+    val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { importAll(it) }
+    val pickVideos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { importAll(it) }
+    val pickDocs = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { importAll(it) }
+    var camFile by remember { mutableStateOf<File?>(null) }
+    val takePic = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        camFile?.let { f -> if (ok) importAll(listOf(FileProvider.getUriForFile(ctx, "app.paper.files", f)), f) else f.delete() }
+    }
+    val recVid = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { ok ->
+        camFile?.let { f -> if (ok) importAll(listOf(FileProvider.getUriForFile(ctx, "app.paper.files", f)), f) else f.delete() }
+    }
+    fun tmp(ext: String) = File(ctx.cacheDir, "capture").apply { mkdirs() }.let { File(it, "cap_${System.currentTimeMillis()}.$ext") }
+    val media = MediaActions(
+        pickImage = { pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        camera = { val f = tmp("jpg"); camFile = f; takePic.launch(FileProvider.getUriForFile(ctx, "app.paper.files", f)) },
+        pickVideo = { pickVideos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
+        recordVideo = { val f = tmp("mp4"); camFile = f; recVid.launch(FileProvider.getUriForFile(ctx, "app.paper.files", f)) },
+        mic = { recorder = true },
+        attach = { pickDocs.launch(arrayOf("*/*")) }
+    )
+    val pending by RecorderState.pending.collectAsState()
+    LaunchedEffect(pending, st.loaded) {
+        if (st.loaded) pending.filter { it.noteId == vm.noteId }.forEach { vm.insertAttachment(it); RecorderState.consume(it.id) }
+    }
+    val rec by RecorderState.state.collectAsState()
+    LaunchedEffect(st.loaded, startAction) {
+        if (st.loaded && startAction != null) {
+            when (startAction) {
+                "AUDIO" -> recorder = true
+                "PHOTO" -> media.camera()
+                "CHECKLIST" -> { vm.setType(BT.CHECK); st.blocks.firstOrNull()?.let { vm.focusBlock(it.id, 0) } }
+            }
+            onActionDone()
+        }
+    }
+
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_PAUSE || e == Lifecycle.Event.ON_STOP) vm.flush() }
+        owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o); vm.flush() }
+    }
+    BackHandler { vm.closeAndCleanup(); onBack() }
+
+    val numbers = remember(st.blocks) {
+        var n = 0; st.blocks.map { if (it.type == BT.NUMBER) ++n else { n = 0; 0 } }
+    }
+    val words = remember(st.blocks, st.title) {
+        (st.blocks.filter { it.type in BT.TEXT }.map { it.text } + st.title).sumOf { t -> t.split(Regex("\\s+")).count { it.isNotBlank() } }
+    }
+    val chars = remember(st.blocks, st.title) { st.blocks.filter { it.type in BT.TEXT }.sumOf { it.text.length } + st.title.length }
+
+    Box(Modifier.fillMaxSize().background(surface)) {
+        if (bg != null) {
+            BgImage(bg, Modifier.matchParentSize())
+            if (bg.busy) Box(Modifier.matchParentSize().background(if (bg.isDark) Color(0x66000000) else Color(0x80FFFFFF)))
+        }
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { vm.closeAndCleanup(); onBack() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Назад", tint = textColor) }
+                Column(Modifier.weight(1f)) {
+                    Text(if (st.saving) "Сохранение…" else "Сохранено", color = textColor.copy(.7f), style = MaterialTheme.typography.labelSmall)
+                    Text("$words сл. · $chars симв.", color = textColor.copy(.5f), style = MaterialTheme.typography.labelSmall)
+                }
+                if (rec.status != RecorderState.Status.IDLE && rec.noteId == vm.noteId)
+                    TextButton(onClick = { recorder = true }) { Text("● ${fmtTime(rec.elapsedMs)}", color = Color(0xFFC0392B)) }
+                IconButton(onClick = { sheet = true }) { Icon(Icons.Outlined.Palette, "Фон", tint = textColor) }
+            }
+            if (!st.loaded) {
+                Box(Modifier.weight(1f).fillMaxWidth()) { }
+            } else {
+                val titleFocus = remember { FocusRequester() }
+                var askedTitle by remember { mutableStateOf(false) }
+                LaunchedEffect(st.loaded) {
+                    val fresh = st.title.isEmpty() && st.blocks.size == 1 && st.blocks[0].text.isEmpty() && st.focus == null
+                    if (fresh && !askedTitle) { askedTitle = true; try { titleFocus.requestFocus() } catch (_: Exception) {} }
+                }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
+                    item {
+                        BasicTextField(
+                            value = st.title, onValueChange = vm::setTitle,
+                            textStyle = TextStyle(color = textColor, fontSize = 30.sp, lineHeight = 38.sp, fontFamily = ns.family(), fontWeight = FontWeight.Medium),
+                            cursorBrush = SolidColor(textColor),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            keyboardActions = KeyboardActions(onNext = { st.blocks.firstOrNull()?.let { vm.focusBlock(it.id, 0) } }),
+                            decorationBox = { inner -> Box { if (st.title.isEmpty()) Text("Заголовок", color = textColor.copy(.35f), fontSize = 30.sp, fontFamily = ns.family()); inner() } },
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).focusRequester(titleFocus)
+                        )
+                    }
+                    itemsIndexed(st.blocks, key = { _, b -> b.id }) { i, b ->
+                        BlockRow(b, numbers[i], if (st.focus?.id == b.id) st.focus else null, vm, textColor, vm.noteId, hint = st.blocks.size == 1, onDraw = onDraw, ns = ns)
+                    }
+                    item { Spacer(Modifier.height(160.dp)) }
+                }
+            }
+            Toolbar(vm, st, textColor, media, onDraw = { onDraw("") })
+        }
+    }
+
+    if (recorder) RecorderSheet(vm.noteId) { recorder = false }
+    if (sheet) StyleSheet(vm, st) { sheet = false }
+}
+
+private fun styled(text: String, spans: List<Span>): AnnotatedString = buildAnnotatedString {
+    append(text)
+    spans.forEach {
+        val s = it.s.coerceIn(0, text.length); val e = it.e.coerceIn(0, text.length)
+        if (e > s) addStyle(when (it.t) {
+            'B' -> SpanStyle(fontWeight = FontWeight.Bold)
+            'I' -> SpanStyle(fontStyle = FontStyle.Italic)
+            'U' -> SpanStyle(textDecoration = TextDecoration.Underline)
+            else -> SpanStyle(textDecoration = TextDecoration.LineThrough)
+        }, s, e)
+    }
+}
+
+@Composable
+private fun BlockRow(b: EBlock, number: Int, focusReq: FocusReq?, vm: EditorViewModel, color: Color, noteId: String, hint: Boolean, onDraw: (String) -> Unit, ns: NoteStyle) {
+    when (b.type) {
+        BT.DIVIDER -> Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            HorizontalDivider(Modifier.weight(1f), color = color.copy(.4f))
+            IconButton(onClick = { vm.removeBlock(b.id) }, Modifier.size(32.dp)) { Icon(Icons.Outlined.Close, "Удалить", tint = color.copy(.5f), modifier = Modifier.size(16.dp)) }
+        }
+        BT.DRAWING -> DrawingRow(b, noteId, color, vm, onDraw)
+        BT.IMAGE, BT.VIDEO, BT.AUDIO, BT.FILE -> AttachmentBlock(b.id, b.type, b.attachmentId, b.text, noteId, color, vm)
+        else -> TextRow(b, number, focusReq, vm, color, hint, ns)
+    }
+}
+
+@Composable
+private fun TextRow(b: EBlock, number: Int, focusReq: FocusReq?, vm: EditorViewModel, color: Color, hint: Boolean, ns: NoteStyle) {
+    val checkedAlpha = if (b.type == BT.CHECK && b.checked) .5f else 1f
+    val base = TextStyle(color = color.copy(alpha = checkedAlpha), fontSize = ns.size.sp, lineHeight = (ns.size * ns.spacing).sp, fontFamily = ns.family(), textAlign = ns.textAlign())
+    val style = when (b.type) {
+        BT.HEADING -> base.copy(fontSize = (ns.size * 1.45f).sp, lineHeight = (ns.size * 1.45f * 1.3f).sp, fontWeight = FontWeight.SemiBold)
+        BT.QUOTE -> base.copy(fontStyle = FontStyle.Italic, color = color.copy(.8f))
+        else -> base
+    }
+    var tfv by remember(b.id) { mutableStateOf(TextFieldValue(b.text, TextRange(b.text.length))) }
+    LaunchedEffect(b.text) { if (tfv.text != b.text) tfv = TextFieldValue(b.text, TextRange(tfv.selection.end.coerceAtMost(b.text.length))) }
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(focusReq) {
+        if (focusReq != null) {
+            tfv = TextFieldValue(b.text, TextRange(focusReq.pos.coerceIn(0, b.text.length)))
+            try { fr.requestFocus() } catch (_: Exception) {}
+            vm.consumeFocus()
+        }
+    }
+    val vt = remember(b.spans) { VisualTransformation { t -> TransformedText(styled(t.text, b.spans), OffsetMapping.Identity) } }
+    val rowMod = if (b.type == BT.QUOTE) Modifier.fillMaxWidth().drawBehind { drawRect(color.copy(.5f), size = Size(3.dp.toPx(), size.height)) }.padding(start = 14.dp)
+                 else Modifier.fillMaxWidth()
+    Row(rowMod.padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
+        when (b.type) {
+            BT.BULLET -> Text("•", style = style, modifier = Modifier.width(22.dp))
+            BT.NUMBER -> Text("$number.", style = style, modifier = Modifier.width(30.dp))
+            BT.CHECK -> {
+                Icon(if (b.checked) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, "Задача", tint = color,
+                    modifier = Modifier.padding(top = 2.dp, end = 8.dp).size(24.dp).clickable { vm.toggleCheck(b.id) })
+            }
+        }
+        BasicTextField(
+            value = tfv,
+            onValueChange = { nv -> tfv = nv; vm.onText(b.id, nv.text, nv.selection.start, nv.selection.end) },
+            textStyle = style, cursorBrush = SolidColor(color), visualTransformation = vt,
+            decorationBox = { inner -> Box { if (hint && b.text.isEmpty()) Text("Начните писать…", style = style.copy(color = color.copy(.35f))); inner() } },
+            modifier = Modifier.weight(1f).focusRequester(fr)
+                .onFocusChanged { if (it.isFocused) vm.setActive(b.id, tfv.selection.start, tfv.selection.end) }
+                .onPreviewKeyEvent { e ->
+                    if (e.key == Key.Backspace && e.type == KeyEventType.KeyDown && tfv.selection.collapsed && tfv.selection.start == 0) { vm.backspaceAtStart(b.id); true } else false
+                }
+        )
+    }
+}
+
+@Composable
+private fun DrawingRow(b: EBlock, noteId: String, color: Color, vm: EditorViewModel, onDraw: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val attId = b.attachmentId ?: return
+    val file = DrawingStore.pngFile(ctx, noteId, attId)
+    val bmp by produceState<ImageBitmap?>(null, file.path, file.lastModified()) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap() }.getOrNull()
+        }
+    }
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(12.dp))
+        .border(0.5.dp, color.copy(.3f), RoundedCornerShape(12.dp)).clickable { onDraw(attId) }) {
+        val bm = bmp
+        if (bm != null) Image(bm, "Рисунок", Modifier.fillMaxWidth().aspectRatio(bm.width.toFloat() / bm.height), contentScale = ContentScale.FillWidth)
+        else Box(Modifier.fillMaxWidth().height(160.dp))
+        Row(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+            SmallBtn(Icons.Outlined.ArrowUpward) { vm.move(b.id, -1) }
+            SmallBtn(Icons.Outlined.ArrowDownward) { vm.move(b.id, 1) }
+            SmallBtn(Icons.Outlined.Delete) { vm.removeBlock(b.id) }
+        }
+    }
+}
+
+@Composable
+private fun SmallBtn(icon: ImageVector, onClick: () -> Unit) {
+    Box(Modifier.padding(2.dp).size(30.dp).clip(RoundedCornerShape(15.dp)).background(Color(0x99000000)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
+    }
+}
+
+class MediaActions(val pickImage: () -> Unit, val camera: () -> Unit, val pickVideo: () -> Unit, val recordVideo: () -> Unit, val mic: () -> Unit, val attach: () -> Unit)
+
+@Composable
+private fun Toolbar(vm: EditorViewModel, st: EditorState, color: Color, media: MediaActions, onDraw: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .94f), tonalElevation = 0.dp, shadowElevation = 4.dp) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            TB(Icons.Outlined.Undo, "Отменить", enabled = st.canUndo) { vm.undo() }
+            TB(Icons.Outlined.Redo, "Повторить", enabled = st.canRedo) { vm.redo() }
+            TB(Icons.Outlined.FormatBold, "Жирный") { vm.toggleStyle('B') }
+            TB(Icons.Outlined.FormatItalic, "Курсив") { vm.toggleStyle('I') }
+            TB(Icons.Outlined.FormatUnderlined, "Подчёркнутый") { vm.toggleStyle('U') }
+            TB(Icons.Outlined.FormatStrikethrough, "Зачёркнутый") { vm.toggleStyle('S') }
+            TB(Icons.Outlined.Title, "Заголовок") { vm.setType(BT.HEADING) }
+            TB(Icons.Outlined.FormatListBulleted, "Список") { vm.setType(BT.BULLET) }
+            TB(Icons.Outlined.FormatListNumbered, "Нумерованный") { vm.setType(BT.NUMBER) }
+            TB(Icons.Outlined.CheckBox, "Чек-лист") { vm.setType(BT.CHECK) }
+            TB(Icons.Outlined.FormatQuote, "Цитата") { vm.setType(BT.QUOTE) }
+            TB(Icons.Outlined.HorizontalRule, "Разделитель") { vm.insertDivider() }
+            TB(Icons.Outlined.Brush, "Рисовать", onClick = onDraw)
+            TB(Icons.Outlined.Image, "Фото из галереи") { media.pickImage() }
+            TB(Icons.Outlined.PhotoCamera, "Камера") { media.camera() }
+            TB(Icons.Outlined.VideoLibrary, "Видео из галереи") { media.pickVideo() }
+            TB(Icons.Outlined.Videocam, "Снять видео") { media.recordVideo() }
+            TB(Icons.Outlined.Mic, "Диктофон") { media.mic() }
+            TB(Icons.Outlined.AttachFile, "Вложение") { media.attach() }
+            TB(Icons.Outlined.ArrowUpward, "Блок вверх") { vm.move(null, -1) }
+            TB(Icons.Outlined.ArrowDownward, "Блок вниз") { vm.move(null, 1) }
+        }
+    }
+}
+
+@Composable
+private fun TB(icon: ImageVector, desc: String, enabled: Boolean = true, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled) {
+        Icon(icon, desc, tint = MaterialTheme.colorScheme.onSurface.copy(if (enabled) 1f else .3f))
+    }
+}
