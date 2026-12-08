@@ -40,7 +40,7 @@ fun DashboardScreen(onOpen: (String) -> Unit, onAction: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                Text("Paper", style = MaterialTheme.typography.headlineLarge)
+                Text("Sofi", style = MaterialTheme.typography.headlineLarge)
                 Text(DateFormat.getDateInstance(DateFormat.FULL).format(Date()), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

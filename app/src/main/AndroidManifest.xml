@@ -11,8 +11,9 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <application
         android:name=".PaperApp"
-        android:label="Paper"
-        android:icon="@drawable/ic_launcher"
+        android:label="Sofi"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:enableOnBackInvokedCallback="true"
         android:allowBackup="false"
         android:supportsRtl="true"

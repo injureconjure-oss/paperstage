@@ -110,7 +110,7 @@ private fun ConfigScreen(kind: String, initial: WidgetConfig, app: PaperApp, onS
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (kind == "QUICK") "Показывать подписи" else "Показывать заголовок Paper", Modifier.weight(1f))
+                    Text(if (kind == "QUICK") "Показывать подписи" else "Показывать заголовок Sofi", Modifier.weight(1f))
                     Switch(checked = cfg.header, onCheckedChange = { cfg = cfg.copy(header = it) })
                 }
             }

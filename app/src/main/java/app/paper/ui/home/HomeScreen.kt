@@ -43,7 +43,7 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Paper", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+                Text("Sofi", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = { showFolders = true }) { Icon(Icons.Outlined.Folder, "Папки") }
                 IconButton(onClick = vm::toggleDecorations) {
                     Icon(if (s.decorations) Icons.Outlined.Texture else Icons.Outlined.ViewAgenda, "Декор")

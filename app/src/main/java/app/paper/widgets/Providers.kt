@@ -59,7 +59,7 @@ class NoteWidgetProvider : AppWidgetProvider() {
             rv.setTextColor(R.id.w_header, col.sub); rv.setTextColor(R.id.w_title, col.text)
             rv.setTextColor(R.id.w_body, col.text); rv.setTextColor(R.id.w_date, col.sub)
             if (note == null) {
-                rv.setTextViewText(R.id.w_title, "Заметка недоступна"); rv.setTextViewText(R.id.w_body, "Нажмите, чтобы открыть Paper"); rv.setTextViewText(R.id.w_date, "")
+                rv.setTextViewText(R.id.w_title, "Заметка недоступна"); rv.setTextViewText(R.id.w_body, "Нажмите, чтобы открыть Sofi"); rv.setTextViewText(R.id.w_date, "")
                 rv.setOnClickPendingIntent(R.id.w_root, WidgetIntents.launch(ctx, "DASH"))
             } else {
                 rv.setTextViewText(R.id.w_title, note.title.ifBlank { "Без названия" })

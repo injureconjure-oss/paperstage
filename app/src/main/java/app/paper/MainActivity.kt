@@ -6,6 +6,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import app.paper.core.theme.PaperTheme
@@ -39,7 +40,11 @@ class MainActivity : FragmentActivity() {
         setContent {
             val settings by app.themeRepo.flow.collectAsState(initial)
             val scope = rememberCoroutineScope()
-            PaperTheme(settings) { PaperNav(vm, settings) { scope.launch { app.themeRepo.save(it) } } }
+            PaperTheme(settings) {
+                val bgc = androidx.compose.material3.MaterialTheme.colorScheme.background
+                LaunchedEffect(bgc) { window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(bgc.toArgb())) }
+                PaperNav(vm, settings) { scope.launch { app.themeRepo.save(it) } }
+            }
         }
     }
 }

@@ -53,7 +53,7 @@ fun promptBiometric(activity: FragmentActivity, onOk: () -> Unit) {
     val bp = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { SecurityStore.lastUnlock = System.currentTimeMillis(); onOk() }
     })
-    bp.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("Разблокировать Paper").setNegativeButtonText("Отмена")
+    bp.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("Разблокировать Sofi").setNegativeButtonText("Отмена")
         .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG).build())
 }
 

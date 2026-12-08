@@ -63,7 +63,7 @@ class RecorderService : Service() {
         val open = PendingIntent.getActivity(this, 0, packageManager.getLaunchIntentForPackage(packageName), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 1, Intent(this, RecorderService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CH).setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Paper — идёт запись").setContentIntent(open).setOngoing(true)
+            .setContentTitle("Sofi — идёт запись").setContentIntent(open).setOngoing(true)
             .addAction(0, "Стоп и сохранить", stop).build()
     }
 

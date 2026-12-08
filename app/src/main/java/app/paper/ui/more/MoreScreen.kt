@@ -199,7 +199,7 @@ private fun BackupPage(onOpen: (String) -> Unit) {
         }
         item {
             Text("Импорт", style = MaterialTheme.typography.titleMedium)
-            Text("Текстовые файлы .txt, .md и заметки Paper в формате .json.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Текстовые файлы .txt, .md и заметки Sofi в формате .json.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(onClick = { import.launch(arrayOf("text/*", "application/json", "application/octet-stream")) }) { Text("Импортировать файлы") }
         }
     }
@@ -209,7 +209,7 @@ private fun BackupPage(onOpen: (String) -> Unit) {
             confirmButton = { TextButton(onClick = {
                 restoreUri = null
                 scope.launch { busy = true; val ok = runCatching { ctx.contentResolver.openInputStream(u)!!.use { Backup.restore(ctx, it) } }.getOrDefault(false); busy = false
-                    if (ok) restored = true else toast("Это не резервная копия Paper") }
+                    if (ok) restored = true else toast("Это не резервная копия Sofi") }
             }) { Text("Заменить", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { restoreUri = null }) { Text("Отмена") } })
     }

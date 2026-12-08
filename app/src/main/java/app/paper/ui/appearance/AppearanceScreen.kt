@@ -115,7 +115,7 @@ private fun Preview() {
     val r = LocalCardRadius.current.dp
     Surface(color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(r), border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)) {
         Column(Modifier.padding(16.dp)) {
-            Text("Paper", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
+            Text("Sofi", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
             Spacer(Modifier.height(10.dp))
             val filled = LocalCardStyle.current != "OUTLINED"
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(r))
