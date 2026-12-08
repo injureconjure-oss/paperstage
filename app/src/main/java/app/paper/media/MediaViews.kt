@@ -48,6 +48,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import app.paper.editor.EditorViewModel
+import app.paper.editor.PlayerBus
 import kotlinx.coroutines.delay
 import java.io.File
 import java.util.Locale
@@ -202,6 +203,17 @@ private fun AudioPart(m: AttachMeta, file: File, name: String, color: Color, vm:
         player.addListener(l); onDispose { player.removeListener(l); player.release() }
     }
     LaunchedEffect(playing) { while (playing) { pos = player.currentPosition; delay(200) }; pos = player.currentPosition }
+    LaunchedEffect(id) { PlayerBus.seek.collect { (bid, ms) -> if (bid == id) { player.seekTo(ms); pos = ms; player.play() } } }
+    var markAt by remember { mutableStateOf<Long?>(null) }
+    var markText by remember { mutableStateOf("") }
+    markAt?.let { at ->
+        AlertDialog(
+            onDismissRequest = { markAt = null }, title = { Text("Мысль на ${fmtTime(at)}") },
+            text = { OutlinedTextField(markText, { markText = it }, placeholder = { Text("Что здесь важно или пришло в голову") }, minLines = 2, maxLines = 6, modifier = Modifier.fillMaxWidth()) },
+            confirmButton = { TextButton(enabled = markText.isNotBlank(), onClick = { vm.insertTimeNote(id, at, markText.trim()); markText = ""; markAt = null }) { Text("Добавить") } },
+            dismissButton = { TextButton(onClick = { markAt = null }) { Text("Отмена") } }
+        )
+    }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(color.copy(.08f)).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.GraphicEq, null, tint = color.copy(.7f))
@@ -214,6 +226,7 @@ private fun AudioPart(m: AttachMeta, file: File, name: String, color: Color, vm:
             }
             Slider(value = (pos.toFloat() / dur).coerceIn(0f, 1f), onValueChange = { pos = (it * dur).toLong(); player.seekTo(pos) }, modifier = Modifier.weight(1f))
             Text("${fmtTime(pos)} / ${fmtTime(m.durationMs)}", color = color.copy(.7f), fontSize = 12.sp)
+            IconButton(onClick = { markAt = player.currentPosition }) { Icon(Icons.Outlined.AddComment, "Мысль на этом месте", tint = color) }
             TextButton(onClick = {
                 speed = when (speed) { 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; 2f -> 0.75f; else -> 1f }
                 player.setPlaybackSpeed(speed)

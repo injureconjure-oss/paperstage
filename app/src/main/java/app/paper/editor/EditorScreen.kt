@@ -2,6 +2,7 @@ package app.paper.editor
 
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -97,13 +98,16 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
         camFile?.let { f -> if (ok) importAll(listOf(FileProvider.getUriForFile(ctx, "app.paper.files", f)), f) else f.delete() }
     }
     fun tmp(ext: String) = File(ctx.cacheDir, "capture").apply { mkdirs() }.let { File(it, "cap_${System.currentTimeMillis()}.$ext") }
+    fun safe(f: () -> Unit) { try { f() } catch (e: Exception) { Toast.makeText(ctx, "Не удалось открыть: ${e.javaClass.simpleName} ${e.message}", Toast.LENGTH_LONG).show() } }
+    val pickAudio = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { importAll(it) }
     val media = MediaActions(
-        pickImage = { pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-        camera = { val f = tmp("jpg"); camFile = f; takePic.launch(FileProvider.getUriForFile(ctx, "app.paper.files", f)) },
-        pickVideo = { pickVideos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
-        recordVideo = { val f = tmp("mp4"); camFile = f; recVid.launch(FileProvider.getUriForFile(ctx, "app.paper.files", f)) },
+        pickImage = { safe { pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
+        camera = { safe { val f = tmp("jpg"); camFile = f; takePic.launch(FileProvider.getUriForFile(ctx, "app.paper.files", f)) } },
+        pickVideo = { safe { pickVideos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) } },
+        recordVideo = { safe { val f = tmp("mp4"); camFile = f; recVid.launch(FileProvider.getUriForFile(ctx, "app.paper.files", f)) } },
         mic = { recorder = true },
-        attach = { pickDocs.launch(arrayOf("*/*")) }
+        attach = { safe { pickDocs.launch(arrayOf("*/*")) } },
+        pickAudio = { safe { pickAudio.launch(arrayOf("audio/*", "application/ogg", "application/x-flac")) } }
     )
     val pending by RecorderState.pending.collectAsState()
     LaunchedEffect(pending, st.loaded) {
@@ -135,6 +139,10 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
         var n = 0; st.blocks.map { if (it.type == BT.NUMBER) ++n else { n = 0; 0 } }
     }
     val totals = remember(st.blocks) { Money.totals(st.blocks.map { Money.Item(it.type, it.text, it.checked) }) }
+    val audioOf = remember(st.blocks) {
+        var last: String? = null
+        st.blocks.map { b -> if (b.type == BT.AUDIO) last = b.id else if (b.type != BT.TIMENOTE) last = null; if (b.type == BT.TIMENOTE) last else null }
+    }
     val words = remember(st.blocks, st.title) {
         (st.blocks.filter { it.type in BT.TEXT }.map { it.text } + st.title).sumOf { t -> t.split(Regex("\\s+")).count { it.isNotBlank() } }
     }
@@ -179,7 +187,7 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
                         )
                     }
                     itemsIndexed(st.blocks, key = { _, b -> b.id }) { i, b ->
-                        BlockRow(b, numbers[i], if (st.focus?.id == b.id) st.focus else null, vm, textColor, vm.noteId, hint = st.blocks.size == 1, onDraw = onDraw, ns = ns, total = totals.getOrNull(i))
+                        BlockRow(b, numbers[i], if (st.focus?.id == b.id) st.focus else null, vm, textColor, vm.noteId, hint = st.blocks.size == 1, onDraw = onDraw, ns = ns, total = totals.getOrNull(i), audioId = audioOf.getOrNull(i))
                     }
                     item { Spacer(Modifier.height(160.dp)) }
                 }
@@ -209,7 +217,7 @@ private fun styled(text: String, spans: List<Span>): AnnotatedString = buildAnno
 }
 
 @Composable
-private fun BlockRow(b: EBlock, number: Int, focusReq: FocusReq?, vm: EditorViewModel, color: Color, noteId: String, hint: Boolean, onDraw: (String) -> Unit, ns: NoteStyle, total: Money.Total?) {
+private fun BlockRow(b: EBlock, number: Int, focusReq: FocusReq?, vm: EditorViewModel, color: Color, noteId: String, hint: Boolean, onDraw: (String) -> Unit, ns: NoteStyle, total: Money.Total?, audioId: String?) {
     when (b.type) {
         BT.DIVIDER -> Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             HorizontalDivider(Modifier.weight(1f), color = color.copy(.4f))
@@ -219,6 +227,7 @@ private fun BlockRow(b: EBlock, number: Int, focusReq: FocusReq?, vm: EditorView
         BT.LINK -> LinkBlock(b, color, vm)
         BT.MONEY -> MoneyRow(b, focusReq, vm, color, ns)
         BT.TOTAL -> TotalRow(b, total, color, vm)
+        BT.TIMENOTE -> TimeNoteRow(b, audioId, vm, color, ns)
         BT.IMAGE, BT.VIDEO, BT.AUDIO, BT.FILE -> AttachmentBlock(b.id, b.type, b.attachmentId, b.text, noteId, color, vm)
         else -> TextRow(b, number, focusReq, vm, color, hint, ns)
     }
@@ -313,6 +322,31 @@ private fun MoneyRow(b: EBlock, focusReq: FocusReq?, vm: EditorViewModel, color:
     HorizontalDivider(color = color.copy(.12f))
 }
 
+/** Мысль с таймкодом под аудиозаписью. Тап по времени перематывает запись на это место. */
+@Composable
+private fun TimeNoteRow(b: EBlock, audioId: String?, vm: EditorViewModel, color: Color, ns: NoteStyle) {
+    val parsed = remember(b.text) { TimeNote.parse(b.text) }
+    val ms = parsed.first
+    var text by remember(b.id) { mutableStateOf(parsed.second) }
+    LaunchedEffect(b.text) { val p = TimeNote.parse(b.text).second; if (p != text) text = p }
+    val accent = MaterialTheme.colorScheme.primary
+    val style = TextStyle(color = color, fontSize = ns.size.sp, fontFamily = ns.family())
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 2.dp, bottom = 2.dp).clip(RoundedCornerShape(12.dp))
+        .background(accent.copy(alpha = .10f)).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(fmtTime(ms), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = accent,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(accent.copy(alpha = .15f))
+                .clickable(enabled = audioId != null) { audioId?.let { PlayerBus.seek.tryEmit(it to ms) } }.padding(horizontal = 8.dp, vertical = 3.dp))
+        Spacer(Modifier.width(8.dp))
+        BasicTextField(
+            value = text, onValueChange = { text = it; vm.setCaption(b.id, TimeNote.encode(ms, it)) },
+            textStyle = style, cursorBrush = SolidColor(color),
+            decorationBox = { inner -> Box { if (text.isEmpty()) Text("Мысль…", style = style.copy(color = color.copy(.35f))); inner() } },
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(onClick = { vm.removeBlock(b.id) }, Modifier.size(32.dp)) { Icon(Icons.Outlined.Close, "Удалить", tint = color.copy(.5f), modifier = Modifier.size(16.dp)) }
+    }
+}
+
 /** «Итого» по строкам сумм выше (до предыдущего «Итого»). Отмеченные строки считаются оплаченными. */
 @Composable
 private fun TotalRow(b: EBlock, total: Money.Total?, color: Color, vm: EditorViewModel) {
@@ -360,7 +394,7 @@ private fun SmallBtn(icon: ImageVector, onClick: () -> Unit) {
     }
 }
 
-class MediaActions(val pickImage: () -> Unit, val camera: () -> Unit, val pickVideo: () -> Unit, val recordVideo: () -> Unit, val mic: () -> Unit, val attach: () -> Unit)
+class MediaActions(val pickImage: () -> Unit, val camera: () -> Unit, val pickVideo: () -> Unit, val recordVideo: () -> Unit, val mic: () -> Unit, val attach: () -> Unit, val pickAudio: () -> Unit)
 
 @Composable
 private fun Toolbar(vm: EditorViewModel, st: EditorState, color: Color, media: MediaActions, onDraw: () -> Unit, onLink: () -> Unit) {
@@ -387,6 +421,7 @@ private fun Toolbar(vm: EditorViewModel, st: EditorState, color: Color, media: M
             TB(Icons.Outlined.VideoLibrary, "Видео из галереи") { media.pickVideo() }
             TB(Icons.Outlined.Videocam, "Снять видео") { media.recordVideo() }
             TB(Icons.Outlined.Mic, "Диктофон") { media.mic() }
+            TB(Icons.Outlined.LibraryMusic, "Аудиофайл (mp3, flac…)") { media.pickAudio() }
             TB(Icons.Outlined.AttachFile, "Вложение") { media.attach() }
             TB(Icons.Outlined.ArrowUpward, "Блок вверх") { vm.move(null, -1) }
             TB(Icons.Outlined.ArrowDownward, "Блок вниз") { vm.move(null, 1) }

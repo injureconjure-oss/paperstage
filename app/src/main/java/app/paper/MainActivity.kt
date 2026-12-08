@@ -43,6 +43,7 @@ class MainActivity : FragmentActivity() {
             PaperTheme(settings) {
                 val bgc = androidx.compose.material3.MaterialTheme.colorScheme.background
                 LaunchedEffect(bgc) { window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(bgc.toArgb())) }
+                CrashDialog()
                 PaperNav(vm, settings) { scope.launch { app.themeRepo.save(it) } }
             }
         }

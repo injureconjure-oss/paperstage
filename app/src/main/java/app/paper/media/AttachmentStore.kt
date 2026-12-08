@@ -55,6 +55,8 @@ object AttachmentStore {
     } catch (e: Exception) { null }
 
     /** Copies the picked/captured content into app storage at original quality. Call off the main thread. */
+    private val audioExt = setOf("mp3", "flac", "m4a", "aac", "ogg", "oga", "opus", "wav", "wma", "amr", "mka")
+
     fun importUri(ctx: Context, noteId: String, uri: Uri): AttachMeta {
         val r = ctx.contentResolver
         val mime = r.getType(uri) ?: "application/octet-stream"
@@ -64,7 +66,7 @@ object AttachmentStore {
         val id = UUID.randomUUID().toString()
         val out = File(dir(ctx, noteId), "$id.$ext")
         r.openInputStream(uri)!!.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
-        val kind = when { mime.startsWith("image/") -> "IMAGE"; mime.startsWith("video/") -> "VIDEO"; mime.startsWith("audio/") -> "AUDIO"; else -> "FILE" }
+        val kind = when { mime.startsWith("image/") -> "IMAGE"; mime.startsWith("video/") -> "VIDEO"; mime.startsWith("audio/") || ext in audioExt -> "AUDIO"; else -> "FILE" }
         var thumb: String? = null; var dur = 0L
         when (kind) {
             "IMAGE" -> ImageLoader.decode(out, 720)?.let { bmp ->

@@ -30,7 +30,7 @@ object Importer {
             val a = o.getJSONArray("blocks")
             for (i in 0 until a.length()) {
                 val b = a.getJSONObject(i); val type = b.getString("type")
-                if (type in BT.TEXT || type == BT.DIVIDER || type == BT.LINK || type == BT.MONEY || type == BT.TOTAL) add(type, b.getString("text"), b.optBoolean("checked"), b.optString("spans", "[]"))
+                if (type in BT.TEXT || type == BT.DIVIDER || type == BT.LINK || type == BT.MONEY || type == BT.TOTAL || type == BT.TIMENOTE) add(type, b.getString("text"), b.optBoolean("checked"), b.optString("spans", "[]"))
             }
         } else {
             val num = Regex("^\\d+[.)]\\s+(.*)")

@@ -12,6 +12,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 data class LaunchRequest(val action: String, val noteId: String?)
 
 class PaperApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        // сохраняем текст падения, чтобы показать его при следующем запуске
+        val old = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            runCatching { java.io.File(filesDir, "last_crash.txt").writeText("${java.util.Date()}\n" + android.util.Log.getStackTraceString(e)) }
+            old?.uncaughtException(t, e)
+        }
+    }
     val db by lazy { DbFactory.create(this) }
     val notes by lazy { NoteRepository(db, this).also { r -> r.onChanged = { Widgets.refreshAll(this) } } }
     suspend fun reminders() = app.paper.reminders.Reminders.rescheduleAll(this)

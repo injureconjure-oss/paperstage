@@ -135,7 +135,7 @@ class EditorViewModel(
         }
         if (i == 0) return
         val prev = s.blocks[i - 1]
-        if (prev.type == BT.MONEY || prev.type == BT.TOTAL) { focusBlock(prev.id, 0); return } // суммы не удаляются случайно
+        if (prev.type == BT.MONEY || prev.type == BT.TOTAL || prev.type == BT.TIMENOTE) { focusBlock(prev.id, 0); return } // суммы не удаляются случайно
         edit { st ->
             val nb = st.blocks.toMutableList()
             if (prev.type !in BT.TEXT) {
@@ -198,6 +198,18 @@ class EditorViewModel(
         activeId = nb.id
         s.copy(blocks = l, focus = FocusReq(nb.id, 0, ++tick))
     }
+    /** Мысль с таймкодом: встаёт под аудиозаписью, мысли внутри записи идут по времени. */
+    fun insertTimeNote(afterId: String, ms: Long, text: String) = edit { s ->
+        val i = s.blocks.indexOfFirst { it.id == afterId }
+        if (i < 0) s else {
+            var j = i + 1
+            while (j < s.blocks.size && s.blocks[j].type == BT.TIMENOTE && TimeNote.parse(s.blocks[j].text).first <= ms) j++
+            val l = s.blocks.toMutableList()
+            l.add(j, EBlock(newId(), BT.TIMENOTE, TimeNote.encode(ms, text)))
+            if (l.last().type != BT.PARAGRAPH) l.add(EBlock(newId()))
+            s.copy(blocks = l)
+        }
+    }
     fun insertTotal() = edit { insertAfterActive(it, EBlock(newId(), BT.TOTAL)) }
     fun insertDrawing(attId: String) {
         repo.addAttachmentAsync(AttachmentEntity(attId, noteId, "DRAWING", "Рисунок", "image/png",
@@ -253,7 +265,7 @@ class EditorViewModel(
                 else -> null
             }
         }
-        val searchable = s.blocks.filter { (it.type in BT.TEXT || it.type in BT.MEDIA || it.type == BT.LINK || it.type == BT.MONEY) && it.text.isNotBlank() }.map { it.text.replace('\n', ' ') }
+        val searchable = s.blocks.filter { (it.type in BT.TEXT || it.type in BT.MEDIA || it.type == BT.LINK || it.type == BT.MONEY || it.type == BT.TIMENOTE) && it.text.isNotBlank() }.map { it.text.replace('\n', ' ') }
         val note = b0.copy(
             title = s.title, preview = texts.take(5).joinToString("\n").take(280), searchText = searchable.joinToString("\n"),
             backgroundId = s.backgroundId, styleJson = NoteStyleJson.encode(s.style), hasImages = s.blocks.any { it.type == BT.DRAWING || it.type == BT.IMAGE },

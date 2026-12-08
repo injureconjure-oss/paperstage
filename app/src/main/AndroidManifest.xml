@@ -68,6 +68,10 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tasks_info" />
         </receiver>
+        <receiver android:name=".widgets.SheetWidgetProvider" android:exported="true" android:label="Листок">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_sheet_info" />
+        </receiver>
         <service android:name=".widgets.ListWidgetService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false" />
         <service android:name=".widgets.TasksWidgetService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false" />
         <activity android:name=".widgets.WidgetConfigActivity" android:exported="true" android:theme="@style/Theme.Paper">

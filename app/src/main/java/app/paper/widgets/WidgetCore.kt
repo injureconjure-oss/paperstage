@@ -22,7 +22,9 @@ import kotlin.math.sqrt
 /** style: PAPER (texture), LIGHT or DARK. alpha: 20..100 (% opacity of the background). */
 data class WidgetConfig(
     val style: String = "LIGHT", val bgId: String = "nat_ivory", val alpha: Int = 100,
-    val header: Boolean = true, val count: Int = 5, val source: String = "RECENT", val noteId: String? = null
+    val header: Boolean = true, val count: Int = 5, val source: String = "RECENT", val noteId: String? = null,
+    /** Листок: TEXT (цитата), DATE (число) или CALENDAR (месяц); useAppBg – фон из «Оформление → Фон главного экрана» */
+    val mode: String = "TEXT", val text: String = "", val useAppBg: Boolean = true
 )
 
 object WidgetConfigStore {
@@ -30,11 +32,13 @@ object WidgetConfigStore {
     fun get(c: Context, id: Int): WidgetConfig = try {
         val o = JSONObject(prefs(c).getString("w$id", null) ?: "")
         WidgetConfig(o.optString("style", "LIGHT"), o.optString("bg", "nat_ivory"), o.optInt("alpha", 100), o.optBoolean("header", true),
-            o.optInt("count", 5), o.optString("source", "RECENT"), if (o.isNull("note")) null else o.optString("note", null))
+            o.optInt("count", 5), o.optString("source", "RECENT"), if (o.isNull("note")) null else o.optString("note", null),
+            o.optString("mode", "TEXT"), o.optString("text", ""), o.optBoolean("appbg", true))
     } catch (e: Exception) { WidgetConfig() }
     fun put(c: Context, id: Int, w: WidgetConfig) {
         val o = JSONObject().put("style", w.style).put("bg", w.bgId).put("alpha", w.alpha).put("header", w.header)
             .put("count", w.count).put("source", w.source).put("note", w.noteId ?: JSONObject.NULL)
+            .put("mode", w.mode).put("text", w.text).put("appbg", w.useAppBg)
         prefs(c).edit().putString("w$id", o.toString()).apply()
     }
     fun remove(c: Context, ids: IntArray) { prefs(c).edit().apply { ids.forEach { remove("w$it") } }.apply() }
@@ -49,7 +53,7 @@ object WidgetStyle {
         return if (dark) Colors(0xFFF2EEE6.toInt(), 0xFFB5AFA5.toInt()) else Colors(0xFF211C16.toInt(), 0xFF6F685D.toInt())
     }
 
-    private fun sizePx(ctx: Context, mgr: AppWidgetManager, id: Int): Pair<Int, Int> {
+    fun sizePx(ctx: Context, mgr: AppWidgetManager, id: Int): Pair<Int, Int> {
         val o = mgr.getAppWidgetOptions(id); val d = ctx.resources.displayMetrics.density
         val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250).coerceAtLeast(60)
         val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 150).coerceAtLeast(40)
@@ -79,7 +83,7 @@ object WidgetStyle {
         return bmp
     }
 
-    private fun decode(ctx: Context, res: Int, target: Int): Bitmap? {
+    fun decode(ctx: Context, res: Int, target: Int): Bitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeResource(ctx.resources, res, o)
         var s = 1; while (max(o.outWidth, o.outHeight) / (s * 2) >= target) s *= 2
@@ -123,6 +127,7 @@ object Widgets {
             "NOTE" -> NoteWidgetProvider.render(ctx, mgr, id)
             "LIST" -> ListWidgetProvider.render(ctx, mgr, id)
             "TASKS" -> TasksWidgetProvider.render(ctx, mgr, id)
+            "SHEET" -> SheetWidget.render(ctx, mgr, id)
             else -> QuickWidgetProvider.render(ctx, mgr, id)
         }
     }

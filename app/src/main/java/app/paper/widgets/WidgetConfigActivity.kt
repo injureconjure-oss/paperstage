@@ -35,7 +35,7 @@ class WidgetConfigActivity : ComponentActivity() {
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         if (id == AppWidgetManager.INVALID_APPWIDGET_ID) { finish(); return }
         val cls = AppWidgetManager.getInstance(this).getAppWidgetInfo(id)?.provider?.className ?: ""
-        val kind = when { cls.endsWith("NoteWidgetProvider") -> "NOTE"; cls.endsWith("ListWidgetProvider") -> "LIST"; cls.endsWith("TasksWidgetProvider") -> "TASKS"; else -> "QUICK" }
+        val kind = when { cls.endsWith("NoteWidgetProvider") -> "NOTE"; cls.endsWith("ListWidgetProvider") -> "LIST"; cls.endsWith("TasksWidgetProvider") -> "TASKS"; cls.endsWith("SheetWidgetProvider") -> "SHEET"; else -> "QUICK" }
         val app = application as PaperApp
         val settings = runBlocking { app.themeRepo.flow.first() }
         enableEdgeToEdge()
@@ -75,6 +75,35 @@ private fun ConfigScreen(kind: String, initial: WidgetConfig, app: PaperApp, onS
                     }
                 }
             }
+            if (kind == "SHEET") {
+                item {
+                    Text("Что показывать", style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("TEXT" to "Цитата", "DATE" to "Дата", "CALENDAR" to "Календарь").forEach { (k, t) ->
+                            FilterChip(selected = cfg.mode == k, onClick = { cfg = cfg.copy(mode = k) }, label = { Text(t) })
+                        }
+                    }
+                }
+                if (cfg.mode == "TEXT") item {
+                    OutlinedTextField(cfg.text, { cfg = cfg.copy(text = it) }, label = { Text("Текст на листке") }, minLines = 2, maxLines = 6, modifier = Modifier.fillMaxWidth())
+                }
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Фон из приложения (Ещё → Оформление → Фон главного экрана)", Modifier.weight(1f))
+                        Switch(checked = cfg.useAppBg, onCheckedChange = { cfg = cfg.copy(useAppBg = it) })
+                    }
+                }
+                if (!cfg.useAppBg) item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(PaperBackgrounds.all, key = { it.id }) { b ->
+                            val sel = cfg.bgId == b.id
+                            Image(painterResource(b.res), b.name, Modifier.width(64.dp).height(90.dp).clip(RoundedCornerShape(10.dp))
+                                .border(if (sel) 2.dp else 0.5.dp, if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
+                                .clickable { cfg = cfg.copy(bgId = b.id) }, contentScale = ContentScale.Crop)
+                        }
+                    }
+                }
+            }
             if (kind == "LIST") item {
                 Text("Что показывать", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -86,7 +115,7 @@ private fun ConfigScreen(kind: String, initial: WidgetConfig, app: PaperApp, onS
                 Text("Количество: ${cfg.count}", style = MaterialTheme.typography.titleMedium)
                 Slider(value = cfg.count.toFloat(), onValueChange = { cfg = cfg.copy(count = it.toInt()) }, valueRange = 1f..10f, steps = 8)
             }
-            item {
+            if (kind != "SHEET") item {
                 Text("Оформление", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("LIGHT" to "Светлый", "DARK" to "Тёмный", "PAPER" to "Бумага").forEach { (k, t) ->
@@ -94,7 +123,7 @@ private fun ConfigScreen(kind: String, initial: WidgetConfig, app: PaperApp, onS
                     }
                 }
             }
-            if (cfg.style == "PAPER") item {
+            if (cfg.style == "PAPER" && kind != "SHEET") item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(PaperBackgrounds.all.filter { !it.busy }, key = { it.id }) { b ->
                         val sel = cfg.bgId == b.id
@@ -108,7 +137,7 @@ private fun ConfigScreen(kind: String, initial: WidgetConfig, app: PaperApp, onS
                 Text("Прозрачность фона: ${100 - cfg.alpha}%", style = MaterialTheme.typography.titleMedium)
                 Slider(value = cfg.alpha.toFloat(), onValueChange = { cfg = cfg.copy(alpha = it.toInt()) }, valueRange = 20f..100f)
             }
-            item {
+            if (kind != "SHEET") item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (kind == "QUICK") "Показывать подписи" else "Показывать заголовок Sofi", Modifier.weight(1f))
                     Switch(checked = cfg.header, onCheckedChange = { cfg = cfg.copy(header = it) })

@@ -8,7 +8,7 @@ object BT {
     const val PARAGRAPH = "PARAGRAPH"; const val HEADING = "HEADING"; const val BULLET = "BULLET"
     const val NUMBER = "NUMBER"; const val CHECK = "CHECK"; const val QUOTE = "QUOTE"
     const val DIVIDER = "DIVIDER"; const val DRAWING = "DRAWING"; const val LINK = "LINK"
-    const val MONEY = "MONEY"; const val TOTAL = "TOTAL"
+    const val MONEY = "MONEY"; const val TOTAL = "TOTAL"; const val TIMENOTE = "TIMENOTE"
     const val IMAGE = "IMAGE"; const val VIDEO = "VIDEO"; const val AUDIO = "AUDIO"; const val FILE = "FILE"
     val MEDIA = setOf(IMAGE, VIDEO, AUDIO, FILE)
     val TEXT = setOf(PARAGRAPH, HEADING, BULLET, NUMBER, CHECK, QUOTE)
