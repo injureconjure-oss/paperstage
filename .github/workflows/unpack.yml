@@ -14,6 +14,8 @@ jobs:
       - name: Unzip into repo root
         run: |
           test -f upload.zip
+          # убираем старые исходники, чтобы не было дублей классов
+          rm -rf app gradle build.gradle.kts settings.gradle.kts gradle.properties
           unzip -o -q upload.zip
           rm upload.zip
       - name: Commit and push
