@@ -40,6 +40,12 @@ fun MoreScreen(settings: ThemeSettings, onSettings: (ThemeSettings) -> Unit, onO
     if (sub.isEmpty()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Text("Ещё", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(20.dp))
+            val app = LocalContext.current.applicationContext as PaperApp
+            val thoughtsOn by app.thoughtsOn.collectAsState()
+            ListItem(headlineContent = { Text("Раздел «Мысли»") },
+                supportingContent = { Text("Стикеры к песне, фильму или книге с таймкодом") },
+                leadingContent = { Icon(Icons.Outlined.Lightbulb, null) },
+                trailingContent = { Switch(checked = thoughtsOn, onCheckedChange = { app.setThoughtsOn(it) }) })
             listOf(Triple("theme", "Оформление", Icons.Outlined.Palette), Triple("reminders", "Напоминания", Icons.Outlined.Notifications),
                 Triple("archive", "Архив", Icons.Outlined.Archive), Triple("trash", "Корзина", Icons.Outlined.Delete),
                 Triple("security", "Безопасность", Icons.Outlined.Lock), Triple("backup", "Копии и импорт", Icons.Outlined.Backup)).forEach { (k, t, ic) ->

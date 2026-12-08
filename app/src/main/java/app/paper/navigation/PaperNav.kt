@@ -26,6 +26,7 @@ import app.paper.security.SecurityStore
 import app.paper.security.UnlockDialog
 import app.paper.ui.calendar.CalendarScreen
 import app.paper.ui.more.MoreScreen
+import app.paper.ui.thoughts.ThoughtsScreen
 import kotlinx.coroutines.launch
 import app.paper.ui.common.rememberBg
 import app.paper.ui.common.BgImage
@@ -36,7 +37,7 @@ import app.paper.ui.dashboard.DashboardScreen
 import app.paper.ui.home.HomeScreen
 import app.paper.ui.media.MediaGalleryScreen
 
-private enum class Tab(val label: String) { DASH("Лента"), NOTES("Заметки"), CAL("Календарь"), MEDIA("Медиа"), MORE("Ещё") }
+private enum class Tab(val label: String) { DASH("Лента"), NOTES("Заметки"), THOUGHTS("Мысли"), CAL("Календарь"), MEDIA("Медиа"), MORE("Ещё") }
 
 @Composable
 fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSettings) -> Unit) {
@@ -50,7 +51,9 @@ fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSetti
     var drawTarget by rememberSaveable { mutableStateOf<String?>(null) } // "" = new drawing, otherwise attachment id
     var startAction by rememberSaveable { mutableStateOf<String?>(null) }
     var openGen by rememberSaveable { mutableIntStateOf(0) } // a fresh editor per opening, so widget changes are never overwritten
-    var tab by rememberSaveable { mutableStateOf(Tab.DASH) }
+    var tabSaved by rememberSaveable { mutableStateOf(Tab.DASH) }
+    val thoughtsOn by app.thoughtsOn.collectAsState()
+    val tab = if (tabSaved == Tab.THOUGHTS && !thoughtsOn) Tab.DASH else tabSaved
 
     fun reallyOpen(id: String, locked: Boolean) { app.prefs.edit().putString("lastNote", id).putBoolean("lastLocked", locked).apply(); openGen++; drawTarget = null; editing = id }
     fun openNote(id: String) {
@@ -69,7 +72,7 @@ fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSetti
         when (r.action) {
             "OPEN" -> r.noteId?.let { openNote(it) }
             "NEW", "AUDIO", "PHOTO", "CHECKLIST" -> { val id = app.notes.create(); startAction = r.action; openNote(id) }
-            else -> { closeNote(); tab = Tab.DASH }
+            else -> { closeNote(); tabSaved = Tab.DASH }
         }
     }
 
@@ -101,9 +104,9 @@ fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSetti
                 containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground,
                 bottomBar = {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant, tonalElevation = 0.dp) {
-                        Tab.values().forEach { t ->
-                            NavigationBarItem(selected = tab == t, onClick = { tab = t },
-                                icon = { Icon(when (t) { Tab.DASH -> Icons.Outlined.Dashboard; Tab.NOTES -> Icons.Outlined.StickyNote2; Tab.CAL -> Icons.Outlined.CalendarMonth; Tab.MEDIA -> Icons.Outlined.PermMedia; Tab.MORE -> Icons.Outlined.MoreHoriz }, t.label) },
+                        Tab.values().filter { it != Tab.THOUGHTS || thoughtsOn }.forEach { t ->
+                            NavigationBarItem(selected = tab == t, onClick = { tabSaved = t },
+                                icon = { Icon(when (t) { Tab.DASH -> Icons.Outlined.Dashboard; Tab.NOTES -> Icons.Outlined.StickyNote2; Tab.THOUGHTS -> Icons.Outlined.Lightbulb; Tab.CAL -> Icons.Outlined.CalendarMonth; Tab.MEDIA -> Icons.Outlined.PermMedia; Tab.MORE -> Icons.Outlined.MoreHoriz }, t.label) },
                                 label = { Text(t.label) })
                         }
                     }
@@ -113,6 +116,7 @@ fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSetti
                     when (tab) {
                         Tab.DASH -> DashboardScreen(onOpen = { openNote(it) }, onAction = { app.launch.value = LaunchRequest(it, null) })
                         Tab.NOTES -> HomeScreen(vm, onOpen = { openNote(it) })
+                        Tab.THOUGHTS -> ThoughtsScreen()
                         Tab.CAL -> CalendarScreen(onOpen = { openNote(it) })
                         Tab.MEDIA -> MediaGalleryScreen(onOpen = { openNote(it) })
                         Tab.MORE -> MoreScreen(settings, onSettings, onOpen = { openNote(it) })

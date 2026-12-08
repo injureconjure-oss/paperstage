@@ -10,9 +10,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [
         NoteEntity::class, BlockEntity::class, AttachmentEntity::class, FolderEntity::class,
-        TagEntity::class, NoteTagEntity::class, ReminderEntity::class, VersionEntity::class
+        TagEntity::class, NoteTagEntity::class, ReminderEntity::class, VersionEntity::class,
+        SourceEntity::class, ThoughtEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class PaperDatabase : RoomDatabase() {
@@ -20,6 +21,7 @@ abstract class PaperDatabase : RoomDatabase() {
     abstract fun blocks(): BlockDao
     abstract fun attachments(): AttachmentDao
     abstract fun org(): OrgDao
+    abstract fun thoughts(): ThoughtDao
 }
 
 object DbFactory {
@@ -48,8 +50,16 @@ object DbFactory {
         }
     }
 
+    val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS `thought_sources` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `kind` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `thoughts` (`id` TEXT NOT NULL, `sourceId` TEXT NOT NULL, `text` TEXT NOT NULL, `timeMs` INTEGER, `label` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_thoughts_sourceId` ON `thoughts` (`sourceId`)")
+        }
+    }
+
     fun create(ctx: Context): PaperDatabase =
         Room.databaseBuilder(ctx, PaperDatabase::class.java, "paper.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
 }

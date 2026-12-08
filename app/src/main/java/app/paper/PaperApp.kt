@@ -18,4 +18,7 @@ class PaperApp : Application() {
     val launch = MutableStateFlow<LaunchRequest?>(null)
     val themeRepo by lazy { ThemeRepository(this) }
     val prefs: SharedPreferences by lazy { getSharedPreferences("paper", MODE_PRIVATE) }
+    /** Раздел «Мысли» можно выключить: тогда вкладка скрыта и приложение выглядит как раньше. */
+    val thoughtsOn by lazy { MutableStateFlow(prefs.getBoolean("thoughts_on", true)) }
+    fun setThoughtsOn(v: Boolean) { prefs.edit().putBoolean("thoughts_on", v).apply(); thoughtsOn.value = v }
 }
