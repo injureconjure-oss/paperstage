@@ -115,5 +115,5 @@ object ImageLoader {
             }
             if (bmp != null && deg != 0f) Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(deg) }, true) else bmp
         }
-    } catch (e: Exception) { null }
+    } catch (e: Throwable) { null }
 }

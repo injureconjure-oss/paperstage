@@ -1,1 +1,2 @@
 -dontwarn **
+-keep class app.paper.** { *; }

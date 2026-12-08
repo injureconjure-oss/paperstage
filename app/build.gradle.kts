@@ -13,9 +13,20 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        resourceConfigurations += listOf("ru", "en")
+    }
+    signingConfigs {
+        create("sofi") {
+            storeFile = file("sofi-debug.keystore")
+            storePassword = "sofi-debug-pass"
+            keyAlias = "sofi"
+            keyPassword = "sofi-debug-pass"
+        }
     }
     buildTypes {
-        release { isMinifyEnabled = true; isShrinkResources = true
+        debug { signingConfig = signingConfigs.getByName("sofi"); isMinifyEnabled = true; isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") }
+        release { signingConfig = signingConfigs.getByName("sofi"); isMinifyEnabled = true; isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")) }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -29,7 +40,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
-    debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.core:core-splashscreen:1.0.1")
