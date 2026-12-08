@@ -31,6 +31,7 @@ import app.paper.database.NoteEntity
 import app.paper.notes.*
 import app.paper.templates.Template
 import app.paper.templates.TemplatesSheet
+import app.paper.templates.TrackMarkersSheet
 import java.text.DateFormat
 import java.util.Date
 
@@ -42,6 +43,7 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit, onTemplate: (Templat
     val tags by vm.tags.collectAsState()
     var showFolders by remember { mutableStateOf(false) }
     var showTemplates by remember { mutableStateOf(false) }
+    var markerTpl by remember { mutableStateOf<Template?>(null) }
     val haptic = LocalHapticFeedback.current
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -91,7 +93,8 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit, onTemplate: (Templat
             }
         }
         if (showFolders) FolderSheet(vm, folders, s.folderId) { showFolders = false }
-        if (showTemplates) TemplatesSheet(onPick = { showTemplates = false; onTemplate(it) }, onDismiss = { showTemplates = false })
+        if (showTemplates) TemplatesSheet(onPick = { showTemplates = false; if (it.key == "fl_track") markerTpl = it else onTemplate(it) }, onDismiss = { showTemplates = false })
+        markerTpl?.let { b -> TrackMarkersSheet(b, onDone = { markerTpl = null; onTemplate(it) }, onDismiss = { markerTpl = null }) }
         ExtendedFloatingActionButton(
             onClick = { vm.newNote(onOpen); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
             icon = { Icon(Icons.Outlined.Edit, null) }, text = { Text("Новая") },

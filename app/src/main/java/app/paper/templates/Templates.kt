@@ -32,7 +32,8 @@ data class TBlock(val type: String, val text: String = "")
  */
 data class Template(
     val key: String, val group: String, val title: String, val hint: String, val icon: ImageVector,
-    val folder: List<String>, val noteTitle: String, val blocks: List<TBlock>, val start: String? = null
+    val folder: List<String>, val noteTitle: String, val blocks: List<TBlock>, val start: String? = null,
+    val tags: List<String> = emptyList()
 )
 
 private fun h(t: String) = TBlock(BT.HEADING, t)
@@ -67,6 +68,8 @@ object Templates {
             listOf("Книги и фильмы", "Что почитать"), "Что почитать", listOf(h("Что почитать"), c(), c(), c())),
         Template("to_watch", "Читать и смотреть", "Что посмотреть", "Список фильмов и сериалов", Icons.Outlined.Movie,
             listOf("Книги и фильмы", "Что посмотреть"), "Что посмотреть", listOf(h("Что посмотреть"), c(), c(), c())),
+        Template("fl_track", "Музыка", "Трек в FL Studio", "Темп, тональность, жанр, синты, эффекты, чек-лист и структура", Icons.Outlined.Tune,
+            listOf("Музыка", "Треки"), "Новый трек", emptyList()),
         Template("shazam", "Музыка", "Шазам", "Скриншоты найденных треков", Icons.Outlined.MusicNote,
             listOf("Музыка", "Шазам"), "Шазам", listOf(h("Шазам"), p()), start = "GALLERY"),
         Template("spotify", "Музыка", "Спотифай", "Скриншоты и ссылки из Spotify", Icons.Outlined.Headphones,
@@ -107,6 +110,7 @@ object Templates {
             folderId = folderId, hasChecklist = blocks.any { it.type == BT.CHECK }, createdAt = now, updatedAt = now
         )
         app.notes.save(note, blocks)
+        t.tags.forEach { runCatching { app.notes.addTag(nid, it) } }
         return nid
     }
 }
