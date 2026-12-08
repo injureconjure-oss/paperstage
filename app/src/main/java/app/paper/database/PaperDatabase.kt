@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TagEntity::class, NoteTagEntity::class, ReminderEntity::class, VersionEntity::class,
         SourceEntity::class, ThoughtEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class PaperDatabase : RoomDatabase() {
@@ -58,8 +58,17 @@ object DbFactory {
         }
     }
 
+    /** Мысли: ссылка у источника, картинка и связь с заметкой у стикера. */
+    val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `thought_sources` ADD COLUMN `url` TEXT")
+            db.execSQL("ALTER TABLE `thoughts` ADD COLUMN `photo` TEXT")
+            db.execSQL("ALTER TABLE `thoughts` ADD COLUMN `noteId` TEXT")
+        }
+    }
+
     fun create(ctx: Context): PaperDatabase =
         Room.databaseBuilder(ctx, PaperDatabase::class.java, "paper.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .build()
 }

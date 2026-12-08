@@ -25,6 +25,7 @@ interface NoteDao {
     @Query("SELECT * FROM notes n WHERE n.trashedAt IS NULL AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1)) ORDER BY n.createdAt DESC") fun observeCalendar(): Flow<List<NoteEntity>>
     @Query("SELECT id FROM notes WHERE trashedAt IS NOT NULL AND trashedAt < :cutoff") suspend fun trashedBefore(cutoff: Long): List<String>
     @Query("SELECT * FROM notes WHERE id = :id") suspend fun get(id: String): NoteEntity?
+    @Query("SELECT * FROM notes WHERE folderId = :f AND trashedAt IS NULL ORDER BY createdAt") suspend fun inFolder(f: String): List<NoteEntity>
 
     @Upsert suspend fun upsert(note: NoteEntity)
     @Query("DELETE FROM notes WHERE id = :id") suspend fun delete(id: String)
@@ -55,7 +56,16 @@ interface BlockDao {
               WHERE b.type = 'CHECK' AND b.text != '' AND n.trashedAt IS NULL AND n.archived = 0 AND n.locked = 0 AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1))
               ORDER BY b.checked ASC, n.updatedAt DESC, b.position ASC LIMIT :limit""")
     fun observeTasks(limit: Int): Flow<List<TaskRow>>
+
+    @Query("""SELECT b.id AS id, b.noteId AS noteId, b.text AS text, n.title AS title, n.folderId AS folderId, n.updatedAt AS updatedAt
+              FROM blocks b JOIN notes n ON n.id = b.noteId
+              WHERE b.type = 'LINK' AND b.text != '' AND n.trashedAt IS NULL AND n.archived = 0 AND n.locked = 0 AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1))
+              ORDER BY n.updatedAt DESC, b.position ASC""")
+    fun observeLinks(): Flow<List<LinkRow>>
 }
+
+/** Ссылка из заметки (блок LINK) вместе с заметкой, где она лежит. */
+data class LinkRow(val id: String, val noteId: String, val text: String, val title: String, val folderId: String?, val updatedAt: Long)
 
 @Dao
 interface AttachmentDao {

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import app.paper.ui.dashboard.DashboardScreen
 import app.paper.ui.home.HomeScreen
 import app.paper.ui.media.MediaGalleryScreen
+import app.paper.templates.Templates
 
 private enum class Tab(val label: String) { DASH("Лента"), NOTES("Заметки"), THOUGHTS("Мысли"), CAL("Календарь"), MEDIA("Медиа"), MORE("Ещё") }
 
@@ -115,8 +116,8 @@ fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSetti
                 Box(Modifier.padding(pad)) {
                     when (tab) {
                         Tab.DASH -> DashboardScreen(onOpen = { openNote(it) }, onAction = { app.launch.value = LaunchRequest(it, null) })
-                        Tab.NOTES -> HomeScreen(vm, onOpen = { openNote(it) })
-                        Tab.THOUGHTS -> ThoughtsScreen()
+                        Tab.NOTES -> HomeScreen(vm, onOpen = { openNote(it) }, onTemplate = { t -> scope.launch { val nid = Templates.create(app, t); startAction = t.start; openNote(nid) } })
+                        Tab.THOUGHTS -> ThoughtsScreen(onOpenNote = { openNote(it) })
                         Tab.CAL -> CalendarScreen(onOpen = { openNote(it) })
                         Tab.MEDIA -> MediaGalleryScreen(onOpen = { openNote(it) })
                         Tab.MORE -> MoreScreen(settings, onSettings, onOpen = { openNote(it) })

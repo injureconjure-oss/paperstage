@@ -135,6 +135,7 @@ class EditorViewModel(
         }
         if (i == 0) return
         val prev = s.blocks[i - 1]
+        if (prev.type == BT.MONEY || prev.type == BT.TOTAL) { focusBlock(prev.id, 0); return } // суммы не удаляются случайно
         edit { st ->
             val nb = st.blocks.toMutableList()
             if (prev.type !in BT.TEXT) {
@@ -184,6 +185,20 @@ class EditorViewModel(
 
     fun insertLink(url: String, title: String) = edit { insertAfterActive(it, EBlock(newId(), BT.LINK, LinkData(title, url).encode())) }
     fun insertDivider() = edit { insertAfterActive(it, EBlock(newId(), BT.DIVIDER)) }
+
+    /** Новая строка «название — сумма». Пустой абзац, в котором стоит курсор, заменяется ею. */
+    fun insertMoney(afterId: String? = null) = edit { s ->
+        val target = afterId ?: activeId
+        val idx = s.blocks.indexOfFirst { it.id == target }.let { if (it < 0) s.blocks.lastIndex else it }
+        val nb = EBlock(newId(), BT.MONEY, "\n")
+        val l = s.blocks.toMutableList()
+        val cur = l.getOrNull(idx)
+        if (cur != null && afterId == null && cur.type == BT.PARAGRAPH && cur.text.isEmpty()) l[idx] = nb else l.add(idx + 1, nb)
+        if (l.last().type != BT.PARAGRAPH) l.add(EBlock(newId()))
+        activeId = nb.id
+        s.copy(blocks = l, focus = FocusReq(nb.id, 0, ++tick))
+    }
+    fun insertTotal() = edit { insertAfterActive(it, EBlock(newId(), BT.TOTAL)) }
     fun insertDrawing(attId: String) {
         repo.addAttachmentAsync(AttachmentEntity(attId, noteId, "DRAWING", "Рисунок", "image/png",
             "attachments/$noteId/$attId.png", null, 0, null, System.currentTimeMillis()))
@@ -231,8 +246,14 @@ class EditorViewModel(
     private fun entities(s: EditorState): Pair<NoteEntity, List<BlockEntity>> {
         val now = System.currentTimeMillis()
         val b0 = base ?: NoteEntity(id = noteId, createdAt = now, updatedAt = now)
-        val texts = s.blocks.filter { it.type in BT.TEXT && it.text.isNotBlank() }.map { it.text }
-        val searchable = s.blocks.filter { (it.type in BT.TEXT || it.type in BT.MEDIA || it.type == BT.LINK) && it.text.isNotBlank() }.map { it.text }
+        val texts = s.blocks.mapNotNull { b ->
+            when (b.type) {
+                in BT.TEXT -> b.text.takeIf { it.isNotBlank() }
+                BT.MONEY -> Money.line(b.text, false).takeIf { it.isNotBlank() }
+                else -> null
+            }
+        }
+        val searchable = s.blocks.filter { (it.type in BT.TEXT || it.type in BT.MEDIA || it.type == BT.LINK || it.type == BT.MONEY) && it.text.isNotBlank() }.map { it.text.replace('\n', ' ') }
         val note = b0.copy(
             title = s.title, preview = texts.take(5).joinToString("\n").take(280), searchText = searchable.joinToString("\n"),
             backgroundId = s.backgroundId, styleJson = NoteStyleJson.encode(s.style), hasImages = s.blocks.any { it.type == BT.DRAWING || it.type == BT.IMAGE },

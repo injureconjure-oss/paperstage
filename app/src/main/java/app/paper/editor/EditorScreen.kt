@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -115,6 +116,9 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
                 "AUDIO" -> recorder = true
                 "PHOTO" -> media.camera()
                 "CHECKLIST" -> { vm.setType(BT.CHECK); st.blocks.firstOrNull()?.let { vm.focusBlock(it.id, 0) } }
+                "GALLERY" -> media.pickImage()
+                "LINK" -> linkDialog = true
+                "MONEY" -> st.blocks.firstOrNull { it.type == BT.MONEY }?.let { vm.focusBlock(it.id, 0) }
             }
             onActionDone()
         }
@@ -130,6 +134,7 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
     val numbers = remember(st.blocks) {
         var n = 0; st.blocks.map { if (it.type == BT.NUMBER) ++n else { n = 0; 0 } }
     }
+    val totals = remember(st.blocks) { Money.totals(st.blocks.map { Money.Item(it.type, it.text, it.checked) }) }
     val words = remember(st.blocks, st.title) {
         (st.blocks.filter { it.type in BT.TEXT }.map { it.text } + st.title).sumOf { t -> t.split(Regex("\\s+")).count { it.isNotBlank() } }
     }
@@ -174,7 +179,7 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
                         )
                     }
                     itemsIndexed(st.blocks, key = { _, b -> b.id }) { i, b ->
-                        BlockRow(b, numbers[i], if (st.focus?.id == b.id) st.focus else null, vm, textColor, vm.noteId, hint = st.blocks.size == 1, onDraw = onDraw, ns = ns)
+                        BlockRow(b, numbers[i], if (st.focus?.id == b.id) st.focus else null, vm, textColor, vm.noteId, hint = st.blocks.size == 1, onDraw = onDraw, ns = ns, total = totals.getOrNull(i))
                     }
                     item { Spacer(Modifier.height(160.dp)) }
                 }
@@ -204,7 +209,7 @@ private fun styled(text: String, spans: List<Span>): AnnotatedString = buildAnno
 }
 
 @Composable
-private fun BlockRow(b: EBlock, number: Int, focusReq: FocusReq?, vm: EditorViewModel, color: Color, noteId: String, hint: Boolean, onDraw: (String) -> Unit, ns: NoteStyle) {
+private fun BlockRow(b: EBlock, number: Int, focusReq: FocusReq?, vm: EditorViewModel, color: Color, noteId: String, hint: Boolean, onDraw: (String) -> Unit, ns: NoteStyle, total: Money.Total?) {
     when (b.type) {
         BT.DIVIDER -> Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             HorizontalDivider(Modifier.weight(1f), color = color.copy(.4f))
@@ -212,6 +217,8 @@ private fun BlockRow(b: EBlock, number: Int, focusReq: FocusReq?, vm: EditorView
         }
         BT.DRAWING -> DrawingRow(b, noteId, color, vm, onDraw)
         BT.LINK -> LinkBlock(b, color, vm)
+        BT.MONEY -> MoneyRow(b, focusReq, vm, color, ns)
+        BT.TOTAL -> TotalRow(b, total, color, vm)
         BT.IMAGE, BT.VIDEO, BT.AUDIO, BT.FILE -> AttachmentBlock(b.id, b.type, b.attachmentId, b.text, noteId, color, vm)
         else -> TextRow(b, number, focusReq, vm, color, hint, ns)
     }
@@ -259,6 +266,67 @@ private fun TextRow(b: EBlock, number: Int, focusReq: FocusReq?, vm: EditorViewM
                     if (e.key == Key.Backspace && e.type == KeyEventType.KeyDown && tfv.selection.collapsed && tfv.selection.start == 0) { vm.backspaceAtStart(b.id); true } else false
                 }
         )
+    }
+}
+
+/** Строка «название — сумма». Сумма понимает 10к, 1,5к, 2 500 и простые выражения (100*3+50). Enter в сумме создаёт следующую строку. */
+@Composable
+private fun MoneyRow(b: EBlock, focusReq: FocusReq?, vm: EditorViewModel, color: Color, ns: NoteStyle) {
+    val row = remember(b.text) { Money.parse(b.text) }
+    var name by remember(b.id) { mutableStateOf(row.name) }
+    var amount by remember(b.id) { mutableStateOf(row.amount) }
+    LaunchedEffect(b.text) {
+        if (Money.Row(name, amount).encode() != Money.parse(b.text).encode()) { val r = Money.parse(b.text); name = r.name; amount = r.amount }
+    }
+    val nameFr = remember { FocusRequester() }
+    val amtFr = remember { FocusRequester() }
+    LaunchedEffect(focusReq) {
+        if (focusReq != null) { try { nameFr.requestFocus() } catch (_: Exception) {}; vm.consumeFocus() }
+    }
+    val base = TextStyle(color = color.copy(alpha = if (b.checked) .5f else 1f), fontSize = ns.size.sp, fontFamily = ns.family())
+    val bad = amount.isNotBlank() && Money.value(amount) == null
+    val amountStyle = base.copy(textAlign = TextAlign.End, color = if (bad) Color(0xFFC0392B) else base.color)
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (b.checked) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked, "Оплачено / куплено", tint = color,
+            modifier = Modifier.size(24.dp).clickable { vm.toggleCheck(b.id) })
+        Spacer(Modifier.width(8.dp))
+        BasicTextField(
+            value = name, onValueChange = { name = it; vm.setCaption(b.id, Money.Row(name, amount).encode()) },
+            textStyle = base, cursorBrush = SolidColor(color), singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            keyboardActions = KeyboardActions(onNext = { try { amtFr.requestFocus() } catch (_: Exception) {} }),
+            decorationBox = { inner -> Box { if (name.isEmpty()) Text("Название", style = base.copy(color = color.copy(.35f))); inner() } },
+            modifier = Modifier.weight(1f).focusRequester(nameFr)
+        )
+        BasicTextField(
+            value = amount, onValueChange = { amount = it; vm.setCaption(b.id, Money.Row(name, amount).encode()) },
+            textStyle = amountStyle, cursorBrush = SolidColor(color), singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            keyboardActions = KeyboardActions(onNext = { vm.insertMoney(b.id) }),
+            decorationBox = { inner -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { if (amount.isEmpty()) Text("0", style = amountStyle.copy(color = color.copy(.35f))); inner() } },
+            modifier = Modifier.width(112.dp).focusRequester(amtFr)
+        )
+        IconButton(onClick = { vm.removeBlock(b.id) }, Modifier.size(32.dp)) {
+            Icon(Icons.Outlined.Close, "Удалить", tint = color.copy(.5f), modifier = Modifier.size(16.dp))
+        }
+    }
+    HorizontalDivider(color = color.copy(.12f))
+}
+
+/** «Итого» по строкам сумм выше (до предыдущего «Итого»). Отмеченные строки считаются оплаченными. */
+@Composable
+private fun TotalRow(b: EBlock, total: Money.Total?, color: Color, vm: EditorViewModel) {
+    val accent = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(16.dp)
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(shape).background(accent.copy(alpha = .12f)).border(1.dp, accent.copy(alpha = .35f), shape)
+        .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Итого", color = color.copy(.65f), fontSize = 13.sp)
+            Text(Money.format(total?.all ?: 0.0), color = color, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+            if (total != null && total.anyPaid)
+                Text("Оплачено ${Money.format(total.paid)} · осталось ${Money.format(total.open)}", color = color.copy(.65f), fontSize = 13.sp)
+        }
+        IconButton(onClick = { vm.removeBlock(b.id) }, Modifier.size(34.dp)) { Icon(Icons.Outlined.Close, "Удалить", tint = color.copy(.55f), modifier = Modifier.size(17.dp)) }
     }
 }
 
@@ -311,6 +379,8 @@ private fun Toolbar(vm: EditorViewModel, st: EditorState, color: Color, media: M
             TB(Icons.Outlined.FormatQuote, "Цитата") { vm.setType(BT.QUOTE) }
             TB(Icons.Outlined.HorizontalRule, "Разделитель") { vm.insertDivider() }
             TB(Icons.Outlined.Link, "Ссылка", onClick = onLink)
+            TB(Icons.Outlined.Payments, "Сумма") { vm.insertMoney() }
+            TB(Icons.Outlined.Calculate, "Итого") { vm.insertTotal() }
             TB(Icons.Outlined.Brush, "Рисовать", onClick = onDraw)
             TB(Icons.Outlined.Image, "Фото из галереи") { media.pickImage() }
             TB(Icons.Outlined.PhotoCamera, "Камера") { media.camera() }

@@ -3,4 +3,6 @@
     <string name="w_note_desc">Выбранная заметка на рабочем столе</string>
     <string name="w_list_desc">Последние или закреплённые заметки</string>
     <string name="w_tasks_desc">Задачи из чек-листов с галочками</string>
+    <string name="shortcut_thought_short">Мысль</string>
+    <string name="shortcut_thought_long">Быстрая мысль</string>
 </resources>

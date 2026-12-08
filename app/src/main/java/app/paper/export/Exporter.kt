@@ -127,7 +127,7 @@ object Exporter {
     /** Note as Markdown + JSON + all its attachments in one ZIP. */
     fun writeZip(ctx: Context, d: Doc, out: OutputStream) {
         ZipOutputStream(out).use { z ->
-            z.putNextEntry(ZipEntry("note.md")); z.write(toMarkdown(ctx, d).toByteArray()); z.closeEntry()
+            z.putNextEntry(ZipEntry("note.md")); z.write(toMarkdown(ctx, Doc(d.note, app.paper.editor.Money.flatten(d.blocks))).toByteArray()); z.closeEntry()
             z.putNextEntry(ZipEntry("note.json")); z.write(toJson(d).toByteArray()); z.closeEntry()
             d.blocks.mapNotNull { attFile(ctx, d, it) }.distinct().filter { it.exists() }.forEach { f ->
                 z.putNextEntry(ZipEntry("attachments/${f.name}")); f.inputStream().use { it.copyTo(z) }; z.closeEntry()
@@ -184,10 +184,11 @@ object Exporter {
 
     /** kind: TXT, MD, HTML, PDF, JSON, ZIP */
     fun write(ctx: Context, d: Doc, kind: String, out: OutputStream) {
+        val flat = Doc(d.note, app.paper.editor.Money.flatten(d.blocks)) // суммы и «Итого» становятся обычными строками
         when (kind) {
-            "TXT" -> out.write(toText(d).toByteArray()); "MD" -> out.write(toMarkdown(ctx, d).toByteArray())
-            "HTML" -> out.write(toHtml(ctx, d).toByteArray()); "JSON" -> out.write(toJson(d).toByteArray())
-            "PDF" -> writePdf(ctx, d, out); "ZIP" -> writeZip(ctx, d, out)
+            "TXT" -> out.write(toText(flat).toByteArray()); "MD" -> out.write(toMarkdown(ctx, flat).toByteArray())
+            "HTML" -> out.write(toHtml(ctx, flat).toByteArray()); "JSON" -> out.write(toJson(d).toByteArray())
+            "PDF" -> writePdf(ctx, flat, out); "ZIP" -> writeZip(ctx, d, out)
         }
     }
     fun ext(kind: String) = kind.lowercase()

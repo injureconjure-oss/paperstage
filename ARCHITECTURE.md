@@ -26,3 +26,10 @@ MVVM + единый источник данных (Room). Один модуль 
 
 ## Сборка
 Открыть папку `paper` в Android Studio (Ladybug+), дождаться Gradle Sync, Run на Moto G85. Gradle wrapper jar не включён — Studio скачает Gradle 8.9 по `gradle-wrapper.properties`.
+
+## Этап 2: шаблоны, суммы, ссылки, мысли
+- Блоки MONEY («название\nсумма») и TOTAL считаются в `editor/Money.kt`, схема базы не менялась.
+- `templates/Templates.kt`: шаблоны создают заметку и цепочку папок (Покупки › Желаемое › Винил и т. д.).
+- `ui/links`: ссылки из заметок по магазинам (Ещё → «Ссылки по магазинам»).
+- `share/ShareActivity`: «Поделиться» из Shazam, Spotify и других приложений.
+- `thoughts/`: автоопределение трека (NowPlaying), быстрая мысль (плитка и ярлык), БД версии 5.

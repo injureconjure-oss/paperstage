@@ -29,21 +29,25 @@ import app.paper.ui.common.BgImage
 import app.paper.ui.common.rememberBg
 import app.paper.database.NoteEntity
 import app.paper.notes.*
+import app.paper.templates.Template
+import app.paper.templates.TemplatesSheet
 import java.text.DateFormat
 import java.util.Date
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit) {
+fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit, onTemplate: (Template) -> Unit = {}) {
     val s by vm.state.collectAsState()
     val folders by vm.folders.collectAsState()
     val tags by vm.tags.collectAsState()
     var showFolders by remember { mutableStateOf(false) }
+    var showTemplates by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Sofi", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+                IconButton(onClick = { showTemplates = true }) { Icon(Icons.Outlined.LibraryAdd, "Шаблоны") }
                 IconButton(onClick = { showFolders = true }) { Icon(Icons.Outlined.Folder, "Папки") }
                 IconButton(onClick = vm::toggleDecorations) {
                     Icon(if (s.decorations) Icons.Outlined.Texture else Icons.Outlined.ViewAgenda, "Декор")
@@ -87,6 +91,7 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit) {
             }
         }
         if (showFolders) FolderSheet(vm, folders, s.folderId) { showFolders = false }
+        if (showTemplates) TemplatesSheet(onPick = { showTemplates = false; onTemplate(it) }, onDismiss = { showTemplates = false })
         ExtendedFloatingActionButton(
             onClick = { vm.newNote(onOpen); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
             icon = { Icon(Icons.Outlined.Edit, null) }, text = { Text("Новая") },

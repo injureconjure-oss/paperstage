@@ -48,14 +48,14 @@ fun MoreScreen(settings: ThemeSettings, onSettings: (ThemeSettings) -> Unit, onO
                 trailingContent = { Switch(checked = thoughtsOn, onCheckedChange = { app.setThoughtsOn(it) }) })
             listOf(Triple("theme", "Оформление", Icons.Outlined.Palette), Triple("reminders", "Напоминания", Icons.Outlined.Notifications),
                 Triple("archive", "Архив", Icons.Outlined.Archive), Triple("trash", "Корзина", Icons.Outlined.Delete),
-                Triple("security", "Безопасность", Icons.Outlined.Lock), Triple("backup", "Копии и импорт", Icons.Outlined.Backup)).forEach { (k, t, ic) ->
+                Triple("security", "Безопасность", Icons.Outlined.Lock), Triple("links", "Ссылки по магазинам", Icons.Outlined.Storefront), Triple("backup", "Копии и импорт", Icons.Outlined.Backup)).forEach { (k, t, ic) ->
                 ListItem(headlineContent = { Text(t) }, leadingContent = { Icon(ic, null) }, modifier = Modifier.clickable { sub = k })
             }
         }
     } else Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
             IconButton(onClick = { sub = "" }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Назад") }
-            Text(when (sub) { "theme" -> "Оформление"; "reminders" -> "Напоминания"; "archive" -> "Архив"; "trash" -> "Корзина"; "security" -> "Безопасность"; else -> "Копии и импорт" }, style = MaterialTheme.typography.titleMedium)
+            Text(when (sub) { "theme" -> "Оформление"; "reminders" -> "Напоминания"; "archive" -> "Архив"; "trash" -> "Корзина"; "security" -> "Безопасность"; "links" -> "Ссылки по магазинам"; else -> "Копии и импорт" }, style = MaterialTheme.typography.titleMedium)
         }
         when (sub) {
             "theme" -> AppearanceScreen(settings, onSettings, embedded = true)
@@ -63,6 +63,7 @@ fun MoreScreen(settings: ThemeSettings, onSettings: (ThemeSettings) -> Unit, onO
             "archive" -> TrashPage(archive = true, onOpen)
             "trash" -> TrashPage(archive = false, onOpen)
             "security" -> SecurityPage()
+            "links" -> app.paper.ui.links.LinksPage(onOpen)
             else -> BackupPage(onOpen)
         }
     }
