@@ -1,0 +1,153 @@
+package app.paper.ui.home
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.staggeredgrid.*
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.paper.backgrounds.*
+import app.paper.core.theme.LocalCardRadius
+import app.paper.core.theme.LocalCardStyle
+import app.paper.core.theme.LocalThemeSettings
+import app.paper.ui.common.BgImage
+import app.paper.ui.common.rememberBg
+import app.paper.database.NoteEntity
+import app.paper.notes.*
+import java.text.DateFormat
+import java.util.Date
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit) {
+    val s by vm.state.collectAsState()
+    val folders by vm.folders.collectAsState()
+    val tags by vm.tags.collectAsState()
+    var showFolders by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    Box(Modifier.fillMaxSize()) {
+        val hb = rememberBg("home", LocalThemeSettings.current.homeBg)
+        if (hb != null) {
+            BgImage(hb, Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = .8f)))
+        }
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Paper", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+                IconButton(onClick = { showFolders = true }) { Icon(Icons.Outlined.Folder, "Папки") }
+                IconButton(onClick = vm::toggleDecorations) {
+                    Icon(if (s.decorations) Icons.Outlined.Texture else Icons.Outlined.ViewAgenda, "Декор")
+                }
+                IconButton(onClick = vm::toggleDensity) { Icon(Icons.Outlined.UnfoldLess, "Плотность") }
+                IconButton(onClick = vm::toggleLayout) {
+                    Icon(if (s.layout == Layout.GRID) Icons.Outlined.ViewList else Icons.Outlined.GridView, "Вид")
+                }
+            }
+            OutlinedTextField(
+                value = s.query, onValueChange = vm::setQuery, singleLine = true,
+                placeholder = { Text("Поиск по заметкам") },
+                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+            )
+            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                s.folderId?.let { fid -> item { InputChip(selected = true, onClick = { vm.setFolder(null) }, label = { Text(folders.firstOrNull { it.id == fid }?.name ?: "Папка") },
+                    leadingIcon = { Icon(Icons.Outlined.Folder, null, Modifier.size(16.dp)) }, trailingIcon = { Icon(Icons.Outlined.Close, "Сбросить", Modifier.size(16.dp)) }) } }
+                items(Filter.values().toList()) { f ->
+                    FilterChip(selected = s.filter == f, onClick = { vm.setFilter(f) }, label = { Text(f.title) })
+                }
+                items(tags, key = { it.id }) { t ->
+                    FilterChip(selected = s.tagId == t.id, onClick = { vm.setTag(if (s.tagId == t.id) null else t.id) }, label = { Text("#" + t.name) })
+                }
+            }
+            if (s.notes.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Пока нет заметок", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else if (s.layout == Layout.GRID) {
+                LazyVerticalStaggeredGrid(
+                    columns = StaggeredGridCells.Fixed(2), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                    verticalItemSpacing = 10.dp, horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) { items(s.notes, key = { it.id }) { n -> NoteCard(n, s, onPin = { vm.togglePin(n); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }, onTrash = { vm.trash(n) }, onOpen = { onOpen(n.id) }) } }
+            } else {
+                LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(s.notes, key = { it.id }) { n -> NoteCard(n, s, onPin = { vm.togglePin(n); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }, onTrash = { vm.trash(n) }, onOpen = { onOpen(n.id) }) }
+                }
+            }
+        }
+        if (showFolders) FolderSheet(vm, folders, s.folderId) { showFolders = false }
+        ExtendedFloatingActionButton(
+            onClick = { vm.newNote(onOpen); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+            icon = { Icon(Icons.Outlined.Edit, null) }, text = { Text("Новая") },
+            containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NoteCard(n: NoteEntity, s: HomeState, onPin: () -> Unit, onTrash: () -> Unit, onOpen: () -> Unit) {
+    val r = LocalCardRadius.current.dp
+    val bg = rememberBg(n.id, n.backgroundId)
+    val plain = MaterialTheme.colorScheme.surfaceVariant
+    val useTexture = s.decorations && bg != null
+    val text = if (useTexture) Contrast.ensure(bg!!.defaultText, if (bg.isDark) Color(0xFF222222) else Color(0xFFEEEEEE))
+               else MaterialTheme.colorScheme.onSurface
+    val pad = if (s.density == Density.COMPACT) 10.dp else 16.dp
+    var menu by remember { mutableStateOf(false) }
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(r)).background(if (LocalCardStyle.current == "OUTLINED") Color.Transparent else plain)
+            .border(0.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(r))
+            .combinedClickable(onClick = onOpen, onLongClick = { menu = true })
+    ) {
+        if (useTexture) BgImage(bg!!, Modifier.matchParentSize())
+        Column(Modifier.padding(pad)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(n.title.ifBlank { "Без названия" }, style = MaterialTheme.typography.titleMedium, color = text,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                n.labelColor?.let { Box(Modifier.padding(end = 6.dp).size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(it))) }
+                if (n.locked) Icon(Icons.Outlined.Lock, null, tint = text, modifier = Modifier.size(16.dp))
+                if (n.favorite) Icon(Icons.Outlined.Star, null, tint = text, modifier = Modifier.size(16.dp))
+                if (n.pinned) Icon(Icons.Outlined.PushPin, null, tint = text, modifier = Modifier.size(16.dp))
+            }
+            if (n.locked) {
+                Spacer(Modifier.height(4.dp))
+                Text("Заметка защищена", style = MaterialTheme.typography.bodyMedium, color = text.copy(alpha = .6f))
+            } else if (n.preview.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(n.preview, style = MaterialTheme.typography.bodyMedium, color = text.copy(alpha = .8f),
+                    maxLines = if (s.density == Density.COMPACT) 2 else 5, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(n.updatedAt)),
+                    style = MaterialTheme.typography.labelSmall, color = text.copy(alpha = .6f), modifier = Modifier.weight(1f))
+                if (n.hasImages) Icon(Icons.Outlined.Image, null, tint = text.copy(.6f), modifier = Modifier.size(14.dp))
+                if (n.hasVideo) Icon(Icons.Outlined.Videocam, null, tint = text.copy(.6f), modifier = Modifier.size(14.dp))
+                if (n.hasAudio) Icon(Icons.Outlined.Mic, null, tint = text.copy(.6f), modifier = Modifier.size(14.dp))
+                if (n.hasChecklist) Icon(Icons.Outlined.CheckBox, null, tint = text.copy(.6f), modifier = Modifier.size(14.dp))
+            }
+        }
+        DropdownMenu(menu, { menu = false }) {
+            DropdownMenuItem(text = { Text(if (n.pinned) "Открепить" else "Закрепить") }, onClick = { menu = false; onPin() })
+            DropdownMenuItem(text = { Text("В корзину") }, onClick = { menu = false; onTrash() })
+        }
+    }
+}
