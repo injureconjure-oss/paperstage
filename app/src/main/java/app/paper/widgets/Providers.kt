@@ -32,7 +32,7 @@ class QuickWidgetProvider : AppWidgetProvider() {
             val cfg = WidgetConfigStore.get(ctx, id); val col = WidgetStyle.colors(cfg)
             val rv = RemoteViews(ctx.packageName, R.layout.widget_quick)
             rv.setImageViewBitmap(R.id.w_bg, WidgetStyle.background(ctx, mgr, id, cfg))
-            listOf(Triple(R.id.b_note, R.id.i_note, R.id.t_note) to "NEW", Triple(R.id.b_audio, R.id.i_audio, R.id.t_audio) to "AUDIO",
+            listOf(Triple(R.id.b_note, R.id.i_note, R.id.t_note) to "NEW", Triple(R.id.b_audio, R.id.i_audio, R.id.t_audio) to "REC",
                 Triple(R.id.b_photo, R.id.i_photo, R.id.t_photo) to "PHOTO", Triple(R.id.b_check, R.id.i_check, R.id.t_check) to "CHECKLIST").forEach { (ids, act) ->
                 rv.setOnClickPendingIntent(ids.first, WidgetIntents.launch(ctx, act))
                 rv.setInt(ids.second, "setColorFilter", col.text)

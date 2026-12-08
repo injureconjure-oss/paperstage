@@ -20,6 +20,8 @@ class PaperApp : Application() {
             runCatching { java.io.File(filesDir, "last_crash.txt").writeText("${java.util.Date()}\n" + android.util.Log.getStackTraceString(e)) }
             old?.uncaughtException(t, e)
         }
+        // обновляем расписание автокопии (раз в день), если она включена
+        runCatching { if (app.paper.export.Backup.autoEnabled(this)) app.paper.export.Backup.setAuto(this, true) }
     }
     val db by lazy { DbFactory.create(this) }
     val notes by lazy { NoteRepository(db, this).also { r -> r.onChanged = { Widgets.refreshAll(this) } } }

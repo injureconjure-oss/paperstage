@@ -72,7 +72,7 @@ fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSetti
         app.launch.value = null
         when (r.action) {
             "OPEN" -> r.noteId?.let { openNote(it) }
-            "NEW", "AUDIO", "PHOTO", "CHECKLIST" -> { val id = app.notes.create(); startAction = r.action; openNote(id) }
+            "NEW", "AUDIO", "REC", "PHOTO", "CHECKLIST" -> { val id = app.notes.create(); startAction = r.action; openNote(id) }
             else -> { closeNote(); tabSaved = Tab.DASH }
         }
     }

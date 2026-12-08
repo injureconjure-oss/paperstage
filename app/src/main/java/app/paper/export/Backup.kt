@@ -100,18 +100,18 @@ object Backup {
         prefs(c).edit().putBoolean("auto", on).apply()
         val wm = WorkManager.getInstance(c)
         if (on) wm.enqueueUniquePeriodicWork("auto_backup", ExistingPeriodicWorkPolicy.UPDATE,
-            PeriodicWorkRequestBuilder<BackupWorker>(7, TimeUnit.DAYS).setConstraints(Constraints.Builder().setRequiresStorageNotLow(true).build()).build())
+            PeriodicWorkRequestBuilder<BackupWorker>(1, TimeUnit.DAYS).setConstraints(Constraints.Builder().setRequiresStorageNotLow(true).build()).build())
         else wm.cancelUniqueWork("auto_backup")
     }
 
-    /** Writes a timestamped ZIP into the chosen folder and keeps the 5 newest. Returns the file name or null. */
+    /** Writes a timestamped ZIP into the chosen folder and keeps the 7 newest. Returns the file name or null. */
     suspend fun writeToFolder(ctx: Context): String? {
         val tree = folder(ctx) ?: return null
         val dir = DocumentFile.fromTreeUri(ctx, tree) ?: return null
         val name = "paper-backup-" + SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date()) + ".zip"
         val f = dir.createFile("application/zip", name) ?: return null
         ctx.contentResolver.openOutputStream(f.uri)?.use { write(ctx, it) } ?: return null
-        dir.listFiles().filter { it.name?.startsWith("paper-backup-") == true }.sortedByDescending { it.name }.drop(5).forEach { it.delete() }
+        dir.listFiles().filter { it.name?.startsWith("paper-backup-") == true }.sortedByDescending { it.name }.drop(7).forEach { it.delete() }
         return name
     }
 }

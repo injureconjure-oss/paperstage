@@ -73,6 +73,7 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
     val textColor = ns.color?.let { Contrast.ensure(Color(it), bgColor) } ?: autoColor
     var sheet by remember { mutableStateOf(false) }
     var recorder by remember { mutableStateOf(false) }
+    var autoRec by remember { mutableStateOf(false) }
     var options by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf(false) }
     var linkDialog by remember { mutableStateOf(false) }
@@ -118,6 +119,7 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
         if (st.loaded && startAction != null) {
             when (startAction) {
                 "AUDIO" -> recorder = true
+                "REC" -> { autoRec = true; recorder = true }
                 "PHOTO" -> media.camera()
                 "CHECKLIST" -> { vm.setType(BT.CHECK); st.blocks.firstOrNull()?.let { vm.focusBlock(it.id, 0) } }
                 "GALLERY" -> media.pickImage()
@@ -141,7 +143,7 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
     val totals = remember(st.blocks) { Money.totals(st.blocks.map { Money.Item(it.type, it.text, it.checked) }) }
     val audioOf = remember(st.blocks) {
         var last: String? = null
-        st.blocks.map { b -> if (b.type == BT.AUDIO) last = b.id else if (b.type != BT.TIMENOTE) last = null; if (b.type == BT.TIMENOTE) last else null }
+        st.blocks.map { b -> if (b.type == BT.AUDIO || b.type == BT.VIDEO) last = b.id else if (b.type != BT.TIMENOTE) last = null; if (b.type == BT.TIMENOTE) last else null }
     }
     val words = remember(st.blocks, st.title) {
         (st.blocks.filter { it.type in BT.TEXT }.map { it.text } + st.title).sumOf { t -> t.split(Regex("\\s+")).count { it.isNotBlank() } }
@@ -197,7 +199,7 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
     }
 
     if (linkDialog) LinkDialog(null, { linkDialog = false }) { d -> vm.insertLink(d.url, d.title); linkDialog = false }
-    if (recorder) RecorderSheet(vm.noteId) { recorder = false }
+    if (recorder) RecorderSheet(vm.noteId, autoRec) { recorder = false; autoRec = false }
     if (options) NoteOptionsSheet(vm, { options = false }, { options = false; history = true }, { options = false; onBack() })
     if (history) VersionsSheet(vm) { history = false }
     if (sheet) StyleSheet(vm, st) { sheet = false }

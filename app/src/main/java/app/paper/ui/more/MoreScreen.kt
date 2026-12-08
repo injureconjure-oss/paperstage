@@ -201,7 +201,7 @@ private fun BackupPage(onOpen: (String) -> Unit) {
                 OutlinedButton(enabled = folder != null && !busy, onClick = { scope.launch { busy = true; val n = runCatching { Backup.writeToFolder(ctx) }.getOrNull(); busy = false; toast(if (n != null) "Сохранено: $n" else "Не удалось сохранить") } }) { Text("Сделать сейчас") }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Раз в неделю (хранятся последние 5)", Modifier.weight(1f))
+                Text("Раз в день (хранятся последние 7)", Modifier.weight(1f))
                 Switch(auto, { v -> if (v && folder == null) toast("Сначала выберите папку") else { auto = v; Backup.setAuto(ctx, v) } })
             }
         }
