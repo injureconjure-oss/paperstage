@@ -4,7 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
 import app.paper.R
 
-enum class Collection(val title: String) { BLUE("Blue"), RED("Red"), NATURAL("Natural"), DARK("Dark"), MINIMAL("Minimal"), SKY("Sky") }
+enum class Collection(val title: String) { BLUE("Blue"), RED("Red"), NATURAL("Natural"), DARK("Dark"), MINIMAL("Minimal"), SKY("Sky"), WINTER("Winter"), SPACE("Space"), COZY("Cozy"), MOTION("Motion") }
 
 /** [isDark] decides the default readable text colour (see [Contrast]). */
 data class PaperBackground(
@@ -57,6 +57,49 @@ object PaperBackgrounds {
         PaperBackground("sky_oil", "Oil Clouds", Collection.SKY, R.drawable.bg_sky_oil, true, true),
         PaperBackground("sky_halftone", "Navy Halftone Clouds", Collection.SKY, R.drawable.bg_sky_halftone, true, true),
         PaperBackground("sky_retro", "Retro Sky", Collection.SKY, R.drawable.bg_sky_retro, false, true),
+
+        PaperBackground("forest_stars", "Green Night Stars", Collection.SPACE, R.drawable.bg_forest_stars, true, true),
+        PaperBackground("motion_autumn", "Autumn Blur", Collection.MOTION, R.drawable.bg_motion_autumn, false, true),
+        PaperBackground("cozy_plaid_bears", "Plaid Teddy", Collection.COZY, R.drawable.bg_cozy_plaid_bears, true, true),
+        PaperBackground("cozy_green_spiral", "Green Spiral", Collection.COZY, R.drawable.bg_cozy_green_spiral, true),
+        PaperBackground("winter_snow_blue", "Blue Snow", Collection.WINTER, R.drawable.bg_winter_snow_blue, false),
+        PaperBackground("winter_snow_pale", "Pale Snow", Collection.WINTER, R.drawable.bg_winter_snow_pale, false),
+        PaperBackground("cozy_plaid_orange", "Blurred Orange Plaid", Collection.COZY, R.drawable.bg_cozy_plaid_orange, false, true),
+        PaperBackground("cozy_plaid_burgundy", "Burgundy Plaid", Collection.COZY, R.drawable.bg_cozy_plaid_burgundy, true),
+        PaperBackground("winter_snowfall", "Night Snowfall", Collection.WINTER, R.drawable.bg_winter_snowfall, true, true),
+        PaperBackground("winter_pine_evening", "Snowy Pine Evening", Collection.WINTER, R.drawable.bg_winter_pine_evening, false),
+        PaperBackground("winter_window", "Christmas Window", Collection.WINTER, R.drawable.bg_winter_window, true, true),
+        PaperBackground("nat_mountain_paper", "Mountain Paper", Collection.NATURAL, R.drawable.bg_nat_mountain_paper, false),
+        PaperBackground("blue_plaster_stars", "Blue Plaster Stars", Collection.BLUE, R.drawable.bg_blue_plaster_stars, false),
+        PaperBackground("motion_dune", "Dune Blur", Collection.MOTION, R.drawable.bg_motion_dune, false),
+        PaperBackground("cozy_plaid_navy", "Navy Plaid", Collection.COZY, R.drawable.bg_cozy_plaid_navy, true),
+        PaperBackground("space_green_stars", "Starry Green", Collection.SPACE, R.drawable.bg_space_green_stars, true, true),
+        PaperBackground("cozy_plaid_green", "Green Tartan", Collection.COZY, R.drawable.bg_cozy_plaid_green, true),
+        PaperBackground("motion_green_streak", "Green Streak", Collection.MOTION, R.drawable.bg_motion_green_streak, false),
+        PaperBackground("space_olive_nebula", "Olive Nebula", Collection.SPACE, R.drawable.bg_space_olive_nebula, true),
+        PaperBackground("motion_yellow_meadow", "Yellow Meadow Blur", Collection.MOTION, R.drawable.bg_motion_yellow_meadow, false, true),
+        PaperBackground("cozy_xmas_knit", "Christmas Knit", Collection.COZY, R.drawable.bg_cozy_xmas_knit, false, true),
+        PaperBackground("blue_cloud_denim", "Blue Cloud Denim", Collection.BLUE, R.drawable.bg_blue_cloud_denim, false),
+        PaperBackground("winter_windows", "Windows at Night", Collection.WINTER, R.drawable.bg_winter_windows, true, true),
+        PaperBackground("winter_gingerbread", "Gingerbread", Collection.WINTER, R.drawable.bg_winter_gingerbread, true, true),
+        PaperBackground("winter_snowflake_paper", "Snowflake Paper", Collection.WINTER, R.drawable.bg_winter_snowflake_paper, false, true),
+        PaperBackground("nat_grass_paint", "Grass Paint", Collection.NATURAL, R.drawable.bg_nat_grass_paint, true),
+        PaperBackground("sky_film_clouds", "Blue Sky Film", Collection.SKY, R.drawable.bg_sky_film_clouds, false, true),
+        PaperBackground("cozy_rainbow_knit", "Rainbow Knit", Collection.COZY, R.drawable.bg_cozy_rainbow_knit, false, true),
+        PaperBackground("space_milkyway", "Milky Way", Collection.SPACE, R.drawable.bg_space_milkyway, true, true),
+        PaperBackground("motion_warm_forest", "Warm Forest Blur", Collection.MOTION, R.drawable.bg_motion_warm_forest, false, true),
+        PaperBackground("winter_snow_glitter", "Snow Glitter", Collection.WINTER, R.drawable.bg_winter_snow_glitter, false, true),
+        PaperBackground("motion_golden_grass", "Golden Grass Blur", Collection.MOTION, R.drawable.bg_motion_golden_grass, false),
+        PaperBackground("winter_frost", "Frost Crystals", Collection.WINTER, R.drawable.bg_winter_frost, false, true),
+        PaperBackground("winter_snowy_pines", "Snowy Pines", Collection.WINTER, R.drawable.bg_winter_snowy_pines, true, true),
+        PaperBackground("cozy_patchwork", "Patchwork", Collection.COZY, R.drawable.bg_cozy_patchwork, false, true),
+        PaperBackground("space_nebula_star", "Nebula Star", Collection.SPACE, R.drawable.bg_space_nebula_star, true, true),
+        PaperBackground("space_blue_nebula", "Blue Nebula", Collection.SPACE, R.drawable.bg_space_blue_nebula, true, true),
+        PaperBackground("cozy_stripe_knit", "Striped Knit", Collection.COZY, R.drawable.bg_cozy_stripe_knit, true, true),
+        PaperBackground("space_green_sparkle", "Green Sparkles", Collection.SPACE, R.drawable.bg_space_green_sparkle, true, true),
+        PaperBackground("cozy_nordic_knit", "Nordic Knit", Collection.COZY, R.drawable.bg_cozy_nordic_knit, false, true),
+        PaperBackground("nat_painted_stars", "Painted Stars", Collection.NATURAL, R.drawable.bg_nat_painted_stars, false, true),
+        PaperBackground("nat_mountain_frame", "Mountain Frame", Collection.NATURAL, R.drawable.bg_nat_mountain_frame, true, true),
     )
     fun byId(id: String?) = all.firstOrNull { it.id == id }
     fun byCollection() = all.groupBy { it.collection }
