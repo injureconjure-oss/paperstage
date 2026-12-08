@@ -18,6 +18,8 @@ object RecorderState {
     data class S(val status: Status = Status.IDLE, val elapsedMs: Long = 0L, val noteId: String? = null)
     val state = MutableStateFlow(S())
     val amps = MutableStateFlow<List<Float>>(emptyList())
+    /** Human-readable reason when recording could not start (shown in the recorder sheet). */
+    val error = MutableStateFlow<String?>(null)
     /** Finished recordings waiting to be inserted into their note (survives the editor being closed). */
     val pending = MutableStateFlow<List<AttachMeta>>(emptyList())
     fun pushAmp(a: Float) { amps.value = (amps.value + sqrt(a.coerceIn(0f, 1f))).takeLast(60) }
@@ -41,7 +43,7 @@ class RecorderService : Service() {
             val st = RecorderState.state.value
             if (st.status == RecorderState.Status.RECORDING) {
                 RecorderState.state.value = st.copy(elapsedMs = accum + (SystemClock.elapsedRealtime() - segStart))
-                RecorderState.pushAmp((rec?.maxAmplitude ?: 0) / 32767f)
+                RecorderState.pushAmp((runCatching { rec?.maxAmplitude }.getOrNull() ?: 0) / 32767f)
             }
             handler.postDelayed(this, 80)
         }
@@ -67,40 +69,56 @@ class RecorderService : Service() {
             .addAction(0, "Стоп и сохранить", stop).build()
     }
 
-    private fun start(note: String) {
-        if (rec != null) return
+    private fun newRecorder(path: String, simple: Boolean): MediaRecorder {
+        val r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()
         try {
-            ServiceCompat.startForeground(this, NID, notification(), if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
-            noteId = note; id = UUID.randomUUID().toString()
-            out = File(AttachmentStore.dir(this, noteId), "$id.m4a")
-            val r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()
             r.setAudioSource(MediaRecorder.AudioSource.MIC)
             r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            r.setAudioEncodingBitRate(128_000); r.setAudioSamplingRate(44_100)
-            r.setOutputFile(out!!.path); r.prepare(); r.start()
-            rec = r; accum = 0; segStart = SystemClock.elapsedRealtime()
+            if (!simple) { r.setAudioEncodingBitRate(128_000); r.setAudioSamplingRate(44_100) }
+            r.setOutputFile(path); r.prepare(); r.start()
+        } catch (e: Exception) { runCatching { r.release() }; throw e }
+        return r
+    }
+
+    private fun fail(e: Throwable) {
+        RecorderState.error.value = (e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName).take(160)
+        rec = null; out?.delete()
+        RecorderState.state.value = RecorderState.S()
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }; stopSelf()
+    }
+
+    private fun start(note: String) {
+        if (rec != null) return
+        RecorderState.error.value = null
+        try {
+            ServiceCompat.startForeground(this, NID, notification(), if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
+        } catch (e: Throwable) { fail(e); return }
+        try {
+            noteId = note; id = UUID.randomUUID().toString()
+            out = File(AttachmentStore.dir(this, noteId), "$id.m4a")
+            // first the full-quality settings; some phones refuse them, then fall back to defaults
+            rec = try { newRecorder(out!!.path, simple = false) } catch (e: Exception) { out?.delete(); newRecorder(out!!.path, simple = true) }
+            accum = 0; segStart = SystemClock.elapsedRealtime()
             RecorderState.amps.value = emptyList()
             RecorderState.state.value = RecorderState.S(RecorderState.Status.RECORDING, 0, noteId)
             handler.post(tick)
-        } catch (e: Exception) {
-            rec?.release(); rec = null; out?.delete()
-            RecorderState.state.value = RecorderState.S()
-            stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
-        }
+        } catch (e: Throwable) { fail(e) }
     }
 
     private fun pause() {
         val st = RecorderState.state.value
         if (rec == null || st.status != RecorderState.Status.RECORDING) return
-        rec!!.pause(); accum += SystemClock.elapsedRealtime() - segStart
+        try { rec!!.pause() } catch (e: Exception) { return }
+        accum += SystemClock.elapsedRealtime() - segStart
         RecorderState.state.value = st.copy(status = RecorderState.Status.PAUSED, elapsedMs = accum)
     }
 
     private fun resume() {
         val st = RecorderState.state.value
         if (rec == null || st.status != RecorderState.Status.PAUSED) return
-        rec!!.resume(); segStart = SystemClock.elapsedRealtime()
+        try { rec!!.resume() } catch (e: Exception) { return }
+        segStart = SystemClock.elapsedRealtime()
         RecorderState.state.value = st.copy(status = RecorderState.Status.RECORDING)
     }
 
@@ -121,7 +139,7 @@ class RecorderService : Service() {
         }
         handler.removeCallbacks(tick)
         RecorderState.state.value = RecorderState.S(); RecorderState.amps.value = emptyList()
-        stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }; stopSelf()
     }
 
     override fun onDestroy() { if (rec != null) finish(); super.onDestroy() }

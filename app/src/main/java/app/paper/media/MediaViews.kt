@@ -250,13 +250,16 @@ fun RecorderSheet(noteId: String, onDismiss: () -> Unit) {
     val st by RecorderState.state.collectAsState()
     val amps by RecorderState.amps.collectAsState()
     var denied by remember { mutableStateOf(false) }
+    val error by RecorderState.error.collectAsState()
     var wasActive by remember { mutableStateOf(st.status != RecorderState.Status.IDLE) }
     LaunchedEffect(st.status) {
         if (st.status != RecorderState.Status.IDLE) wasActive = true else if (wasActive) onDismiss()
     }
     fun send(action: String) {
         val i = Intent(ctx, RecorderService::class.java).setAction(action).putExtra("noteId", noteId)
-        if (action == RecorderService.START) ContextCompat.startForegroundService(ctx, i) else ctx.startService(i)
+        try {
+            if (action == RecorderService.START) { RecorderState.error.value = null; ContextCompat.startForegroundService(ctx, i) } else ctx.startService(i)
+        } catch (e: Exception) { RecorderState.error.value = e.message ?: e.javaClass.simpleName }
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         if (r[Manifest.permission.RECORD_AUDIO] == true) { denied = false; send(RecorderService.START) } else denied = true
@@ -286,6 +289,7 @@ fun RecorderSheet(noteId: String, onDismiss: () -> Unit) {
                 st.status == RecorderState.Status.IDLE -> {
                     Text("Для записи нужен доступ к микрофону. Запись продолжится в фоне, если вы свернёте приложение, пока вы не нажмёте «Стоп».",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    error?.let { Text("Не удалось начать запись: $it", color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
                     if (denied) {
                         Spacer(Modifier.height(8.dp))
                         Text("Доступ к микрофону запрещён.", color = MaterialTheme.colorScheme.error)
