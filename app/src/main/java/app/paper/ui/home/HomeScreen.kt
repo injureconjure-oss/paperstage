@@ -41,11 +41,6 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit) {
     var showFolders by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     Box(Modifier.fillMaxSize()) {
-        val hb = rememberBg("home", LocalThemeSettings.current.homeBg)
-        if (hb != null) {
-            BgImage(hb, Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = .8f)))
-        }
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Paper", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))

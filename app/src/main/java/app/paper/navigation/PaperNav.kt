@@ -28,6 +28,10 @@ import app.paper.ui.calendar.CalendarScreen
 import app.paper.ui.more.MoreScreen
 import kotlinx.coroutines.launch
 import app.paper.ui.common.rememberBg
+import app.paper.ui.common.BgImage
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.Color
 import app.paper.ui.dashboard.DashboardScreen
 import app.paper.ui.home.HomeScreen
 import app.paper.ui.media.MediaGalleryScreen
@@ -86,8 +90,15 @@ fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSetti
                     onSaved = { att, isNew -> if (isNew) e.insertDrawing(att) else e.touch(); drawTarget = null }
                 )
             }
-            else -> Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
+            else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+              // Общий фон приложения: картинка из «Оформления» на всех вкладках
+              val globalBg = rememberBg("home", settings.homeBg)
+              if (globalBg != null) {
+                  BgImage(globalBg, Modifier.fillMaxSize())
+                  Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = .55f)))
+              }
+              Scaffold(
+                containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground,
                 bottomBar = {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant, tonalElevation = 0.dp) {
                         Tab.values().forEach { t ->
@@ -107,6 +118,7 @@ fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSetti
                         Tab.MORE -> MoreScreen(settings, onSettings, onOpen = { openNote(it) })
                     }
                 }
+              }
             }
         }
     }
