@@ -4,9 +4,12 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -103,6 +106,28 @@ private fun TextLine(value: String, hint: String, color: Color, onChange: (Strin
         decorationBox = { inner -> Box { if (value.isEmpty()) Text(hint, color = color.copy(.4f), fontSize = 14.sp); inner() } })
 }
 
+/** Гифка играет сама (Android 9+). На более старых версиях остаётся первый кадр. */
+fun isGif(file: File) = Build.VERSION.SDK_INT >= 28 && file.extension.equals("gif", ignoreCase = true)
+
+@Composable
+fun GifView(file: File, modifier: Modifier) {
+    AndroidView(factory = { c ->
+        ImageView(c).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            if (Build.VERSION.SDK_INT >= 28) {
+                try {
+                    val d = ImageDecoder.decodeDrawable(ImageDecoder.createSource(file)) { dec, info, _ ->
+                        val side = maxOf(info.size.width, info.size.height)
+                        dec.setTargetSampleSize(maxOf(1, side / 1080))
+                    }
+                    setImageDrawable(d)
+                    (d as? AnimatedImageDrawable)?.let { it.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE; it.start() }
+                } catch (_: Throwable) { }
+            }
+        }
+    }, modifier = modifier)
+}
+
 @Composable
 private fun ImagePart(m: AttachMeta, file: File, ctx: Context, caption: String, color: Color, vm: EditorViewModel, id: String) {
     val thumb = AttachmentStore.thumbFile(ctx, m)?.takeIf { it.exists() } ?: file
@@ -110,7 +135,8 @@ private fun ImagePart(m: AttachMeta, file: File, ctx: Context, caption: String, 
     var viewer by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { viewer = true }) {
         val b = bmp
-        if (b != null) Image(b, caption, Modifier.fillMaxWidth().aspectRatio(b.width.toFloat() / b.height), contentScale = ContentScale.FillWidth)
+        if (b != null && isGif(file)) GifView(file, Modifier.fillMaxWidth().aspectRatio(b.width.toFloat() / b.height))
+        else if (b != null) Image(b, caption, Modifier.fillMaxWidth().aspectRatio(b.width.toFloat() / b.height), contentScale = ContentScale.FillWidth)
         else Box(Modifier.fillMaxWidth().height(180.dp).background(color.copy(.08f)))
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -127,7 +153,8 @@ fun ImageViewer(file: File, onClose: () -> Unit) {
     var offset by remember { mutableStateOf(Offset.Zero) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            bmp?.let {
+            if (isGif(file)) GifView(file, Modifier.fillMaxSize())
+            else bmp?.let {
                 Image(it, null, Modifier.fillMaxSize().pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
                         scale = (scale * zoom).coerceIn(1f, 5f)
