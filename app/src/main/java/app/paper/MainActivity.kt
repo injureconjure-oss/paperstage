@@ -2,7 +2,7 @@ package app.paper
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.*
@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private fun handleLaunch(i: Intent?) {
         if (i?.action == "app.paper.LAUNCH") {
             (application as PaperApp).launch.value = LaunchRequest(i.getStringExtra("act") ?: "DASH", i.getStringExtra("noteId"))
@@ -30,9 +30,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as PaperApp
         val vm = ViewModelProvider(this, object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST") override fun <T : ViewModel> create(c: Class<T>) = HomeViewModel(app.notes) as T
+            @Suppress("UNCHECKED_CAST") override fun <T : ViewModel> create(c: Class<T>) = HomeViewModel(app.notes, app.db) as T
         })[HomeViewModel::class.java]
         if (savedInstanceState == null) handleLaunch(intent)
+        // housekeeping: empty the trash after 30 days and re-arm reminders
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { app.notes.purgeOldTrash(); app.reminders() } }
         val initial = runBlocking { app.themeRepo.flow.first() } // avoids a flash of the default theme
         setContent {
             val settings by app.themeRepo.flow.collectAsState(initial)

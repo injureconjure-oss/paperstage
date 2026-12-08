@@ -1,20 +1,55 @@
 package app.paper.database
 
 import android.content.Context
-import androidx.room.*
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [NoteEntity::class, BlockEntity::class, AttachmentEntity::class], version = 2, exportSchema = false)
+@Database(
+    entities = [
+        NoteEntity::class, BlockEntity::class, AttachmentEntity::class, FolderEntity::class,
+        TagEntity::class, NoteTagEntity::class, ReminderEntity::class, VersionEntity::class
+    ],
+    version = 3,
+    exportSchema = false
+)
 abstract class PaperDatabase : RoomDatabase() {
     abstract fun notes(): NoteDao
     abstract fun blocks(): BlockDao
     abstract fun attachments(): AttachmentDao
-    companion object {
-        fun create(ctx: Context) = Room.databaseBuilder(ctx, PaperDatabase::class.java, "paper.db")
-            .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING).addMigrations(MIGRATION_1_2).build()
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
-            override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("ALTER TABLE notes ADD COLUMN styleJson TEXT") }
+    abstract fun org(): OrgDao
+}
+
+object DbFactory {
+    val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE notes ADD COLUMN styleJson TEXT")
         }
     }
+
+    val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            val sql = listOf(
+                "CREATE TABLE IF NOT EXISTS `folders` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `parentId` TEXT, `color` INTEGER, `isPrivate` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                "CREATE TABLE IF NOT EXISTS `tags` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, PRIMARY KEY(`id`))",
+                "CREATE TABLE IF NOT EXISTS `note_tags` (`noteId` TEXT NOT NULL, `tagId` TEXT NOT NULL, PRIMARY KEY(`noteId`, `tagId`))",
+                "CREATE INDEX IF NOT EXISTS `index_note_tags_tagId` ON `note_tags` (`tagId`)",
+                "CREATE TABLE IF NOT EXISTS `reminders` (`id` TEXT NOT NULL, `noteId` TEXT NOT NULL, `fireAt` INTEGER NOT NULL, `repeatMode` TEXT NOT NULL, PRIMARY KEY(`id`))",
+                "CREATE INDEX IF NOT EXISTS `index_reminders_noteId` ON `reminders` (`noteId`)",
+                "CREATE TABLE IF NOT EXISTS `versions` (`id` TEXT NOT NULL, `noteId` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `title` TEXT NOT NULL, `data` TEXT NOT NULL, PRIMARY KEY(`id`))",
+                "CREATE INDEX IF NOT EXISTS `index_versions_noteId` ON `versions` (`noteId`)",
+                "ALTER TABLE `notes` ADD COLUMN `locked` INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE `notes` ADD COLUMN `labelColor` INTEGER",
+                "ALTER TABLE `notes` ADD COLUMN `openTasks` INTEGER NOT NULL DEFAULT 0"
+            )
+            for (s in sql) db.execSQL(s)
+        }
+    }
+
+    fun create(ctx: Context): PaperDatabase =
+        Room.databaseBuilder(ctx, PaperDatabase::class.java, "paper.db")
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .build()
 }

@@ -23,11 +23,11 @@ private val accents = listOf(0xFF3B4A5E, 0xFF2F5C8F, 0xFF2A7F8E, 0xFF3E7C59, 0xF
 
 /** Theme editor. Everything changes a draft shown in a live preview; nothing is applied until "Применить". */
 @Composable
-fun AppearanceScreen(current: ThemeSettings, onApply: (ThemeSettings) -> Unit) {
+fun AppearanceScreen(current: ThemeSettings, onApply: (ThemeSettings) -> Unit, embedded: Boolean = false) {
     var draft by remember(current) { mutableStateOf(current) }
     val changed = draft != current
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        item { Text("Оформление", style = MaterialTheme.typography.headlineLarge) }
+    LazyColumn(if (embedded) Modifier.fillMaxSize() else Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        if (!embedded) item { Text("Оформление", style = MaterialTheme.typography.headlineLarge) }
         item {
             Text("Предпросмотр", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))

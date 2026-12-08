@@ -213,6 +213,12 @@ class EditorViewModel(
 
     fun setBackground(id: String?) = edit { it.copy(backgroundId = id) }
     fun setCustomBackground(file: String) = edit { it.copy(backgroundId = "custom:$file") }
+    /** Restores an older version; the current content is saved as a version first, so nothing is lost. */
+    fun restoreVersion(title: String, blocks: List<EBlock>) {
+        val cur = _s.value
+        repo.addVersionAsync(noteId, cur.title, Snapshot.encode(cur.blocks))
+        edit { it.copy(title = title, blocks = blocks.ifEmpty { listOf(EBlock(newId())) }) }
+    }
     fun setStyle(f: (NoteStyle) -> NoteStyle) {
         _s.update { it.copy(style = f(it.style), saving = true) }; unsaved = true; dirty.tryEmit(Unit)
     }
@@ -230,7 +236,8 @@ class EditorViewModel(
             title = s.title, preview = texts.take(5).joinToString("\n").take(280), searchText = searchable.joinToString("\n"),
             backgroundId = s.backgroundId, styleJson = NoteStyleJson.encode(s.style), hasImages = s.blocks.any { it.type == BT.DRAWING || it.type == BT.IMAGE },
             hasVideo = s.blocks.any { it.type == BT.VIDEO }, hasAudio = s.blocks.any { it.type == BT.AUDIO },
-            hasChecklist = s.blocks.any { it.type == BT.CHECK }, updatedAt = now
+            hasChecklist = s.blocks.any { it.type == BT.CHECK }, updatedAt = now,
+            openTasks = s.blocks.count { it.type == BT.CHECK && !it.checked && it.text.isNotBlank() }
         )
         base = note
         val rows = s.blocks.mapIndexed { i, b -> BlockEntity(b.id, noteId, i, b.type, b.text, SpanJson.encode(b.spans), b.attachmentId, b.checked) }
@@ -258,6 +265,9 @@ class EditorViewModel(
             _s.update { it.copy(saving = false) }
         }
     }
+
+    /** Current content (including unsaved edits) for export. */
+    fun docForExport(): Pair<NoteEntity, List<BlockEntity>> = entities(_s.value)
 
     fun closeAndCleanup() {
         flush()

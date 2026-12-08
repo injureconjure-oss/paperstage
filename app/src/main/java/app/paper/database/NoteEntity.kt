@@ -23,6 +23,9 @@ data class NoteEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val styleJson: String? = null,
+    val locked: Boolean = false,
+    val labelColor: Long? = null,
+    val openTasks: Int = 0,
 )
 
 /** Structured document block. type: PARAGRAPH, HEADING, CHECK, BULLET, NUMBER, QUOTE, DIVIDER, IMAGE, VIDEO, AUDIO, FILE, TABLE */

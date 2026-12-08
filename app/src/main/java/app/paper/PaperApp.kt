@@ -3,7 +3,7 @@ package app.paper
 import android.app.Application
 import android.content.SharedPreferences
 import app.paper.core.theme.ThemeRepository
-import app.paper.database.PaperDatabase
+import app.paper.database.DbFactory
 import app.paper.notes.NoteRepository
 import app.paper.widgets.Widgets
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,8 +12,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 data class LaunchRequest(val action: String, val noteId: String?)
 
 class PaperApp : Application() {
-    val db by lazy { PaperDatabase.create(this) }
-    val notes by lazy { NoteRepository(db).also { r -> r.onChanged = { Widgets.refreshAll(this) } } }
+    val db by lazy { DbFactory.create(this) }
+    val notes by lazy { NoteRepository(db, this).also { r -> r.onChanged = { Widgets.refreshAll(this) } } }
+    suspend fun reminders() = app.paper.reminders.Reminders.rescheduleAll(this)
     val launch = MutableStateFlow<LaunchRequest?>(null)
     val themeRepo by lazy { ThemeRepository(this) }
     val prefs: SharedPreferences by lazy { getSharedPreferences("paper", MODE_PRIVATE) }

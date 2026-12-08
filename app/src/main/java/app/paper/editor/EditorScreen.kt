@@ -71,6 +71,8 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
     val textColor = ns.color?.let { Contrast.ensure(Color(it), bgColor) } ?: autoColor
     var sheet by remember { mutableStateOf(false) }
     var recorder by remember { mutableStateOf(false) }
+    var options by remember { mutableStateOf(false) }
+    var history by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     fun importAll(uris: List<Uri>, cleanup: File? = null) {
@@ -146,6 +148,7 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
                 }
                 if (rec.status != RecorderState.Status.IDLE && rec.noteId == vm.noteId)
                     TextButton(onClick = { recorder = true }) { Text("● ${fmtTime(rec.elapsedMs)}", color = Color(0xFFC0392B)) }
+                IconButton(onClick = { options = true }) { Icon(Icons.Outlined.MoreVert, "Параметры", tint = textColor) }
                 IconButton(onClick = { sheet = true }) { Icon(Icons.Outlined.Palette, "Фон", tint = textColor) }
             }
             if (!st.loaded) {
@@ -180,6 +183,8 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
     }
 
     if (recorder) RecorderSheet(vm.noteId) { recorder = false }
+    if (options) NoteOptionsSheet(vm, { options = false }, { options = false; history = true }, { options = false; onBack() })
+    if (history) VersionsSheet(vm) { history = false }
     if (sheet) StyleSheet(vm, st) { sheet = false }
 }
 

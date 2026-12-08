@@ -36,6 +36,9 @@ import java.util.Date
 @Composable
 fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit) {
     val s by vm.state.collectAsState()
+    val folders by vm.folders.collectAsState()
+    val tags by vm.tags.collectAsState()
+    var showFolders by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     Box(Modifier.fillMaxSize()) {
         val hb = rememberBg("home", LocalThemeSettings.current.homeBg)
@@ -46,6 +49,7 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Paper", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+                IconButton(onClick = { showFolders = true }) { Icon(Icons.Outlined.Folder, "Папки") }
                 IconButton(onClick = vm::toggleDecorations) {
                     Icon(if (s.decorations) Icons.Outlined.Texture else Icons.Outlined.ViewAgenda, "Декор")
                 }
@@ -63,8 +67,13 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
             )
             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                s.folderId?.let { fid -> item { InputChip(selected = true, onClick = { vm.setFolder(null) }, label = { Text(folders.firstOrNull { it.id == fid }?.name ?: "Папка") },
+                    leadingIcon = { Icon(Icons.Outlined.Folder, null, Modifier.size(16.dp)) }, trailingIcon = { Icon(Icons.Outlined.Close, "Сбросить", Modifier.size(16.dp)) }) } }
                 items(Filter.values().toList()) { f ->
                     FilterChip(selected = s.filter == f, onClick = { vm.setFilter(f) }, label = { Text(f.title) })
+                }
+                items(tags, key = { it.id }) { t ->
+                    FilterChip(selected = s.tagId == t.id, onClick = { vm.setTag(if (s.tagId == t.id) null else t.id) }, label = { Text("#" + t.name) })
                 }
             }
             if (s.notes.isEmpty()) {
@@ -82,6 +91,7 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit) {
                 }
             }
         }
+        if (showFolders) FolderSheet(vm, folders, s.folderId) { showFolders = false }
         ExtendedFloatingActionButton(
             onClick = { vm.newNote(onOpen); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
             icon = { Icon(Icons.Outlined.Edit, null) }, text = { Text("Новая") },
@@ -112,9 +122,15 @@ private fun NoteCard(n: NoteEntity, s: HomeState, onPin: () -> Unit, onTrash: ()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(n.title.ifBlank { "Без названия" }, style = MaterialTheme.typography.titleMedium, color = text,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                n.labelColor?.let { Box(Modifier.padding(end = 6.dp).size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(it))) }
+                if (n.locked) Icon(Icons.Outlined.Lock, null, tint = text, modifier = Modifier.size(16.dp))
+                if (n.favorite) Icon(Icons.Outlined.Star, null, tint = text, modifier = Modifier.size(16.dp))
                 if (n.pinned) Icon(Icons.Outlined.PushPin, null, tint = text, modifier = Modifier.size(16.dp))
             }
-            if (n.preview.isNotBlank()) {
+            if (n.locked) {
+                Spacer(Modifier.height(4.dp))
+                Text("Заметка защищена", style = MaterialTheme.typography.bodyMedium, color = text.copy(alpha = .6f))
+            } else if (n.preview.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
                 Text(n.preview, style = MaterialTheme.typography.bodyMedium, color = text.copy(alpha = .8f),
                     maxLines = if (s.density == Density.COMPACT) 2 else 5, overflow = TextOverflow.Ellipsis)

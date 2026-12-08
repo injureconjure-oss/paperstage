@@ -21,25 +21,40 @@ import app.paper.draw.DrawingScreen
 import app.paper.editor.EditorScreen
 import app.paper.editor.EditorViewModel
 import app.paper.notes.HomeViewModel
-import app.paper.ui.appearance.AppearanceScreen
+import app.paper.security.LocalRequireUnlock
+import app.paper.security.SecurityStore
+import app.paper.security.UnlockDialog
+import app.paper.ui.calendar.CalendarScreen
+import app.paper.ui.more.MoreScreen
+import kotlinx.coroutines.launch
 import app.paper.ui.common.rememberBg
 import app.paper.ui.dashboard.DashboardScreen
 import app.paper.ui.home.HomeScreen
 import app.paper.ui.media.MediaGalleryScreen
 
-private enum class Tab(val label: String) { DASH("Лента"), NOTES("Заметки"), MEDIA("Медиа"), PAPER("Оформление") }
+private enum class Tab(val label: String) { DASH("Лента"), NOTES("Заметки"), CAL("Календарь"), MEDIA("Медиа"), MORE("Ещё") }
 
 @Composable
 fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSettings) -> Unit) {
     val app = LocalContext.current.applicationContext as PaperApp
     // Restores the last opened note after the process was killed or the phone restarted.
-    var editing by rememberSaveable { mutableStateOf(app.prefs.getString("lastNote", null)) }
+    // A note that was protected when the app closed is not reopened automatically.
+    var editing by rememberSaveable { mutableStateOf(app.prefs.getString("lastNote", null)?.takeIf { !app.prefs.getBoolean("lastLocked", false) }) }
+    val scope = rememberCoroutineScope()
+    var unlockAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val requireUnlock: (() -> Unit) -> Unit = { a -> if (!SecurityStore.hasPin(app) || SecurityStore.recentlyUnlocked()) a() else unlockAction = a }
     var drawTarget by rememberSaveable { mutableStateOf<String?>(null) } // "" = new drawing, otherwise attachment id
     var startAction by rememberSaveable { mutableStateOf<String?>(null) }
     var openGen by rememberSaveable { mutableIntStateOf(0) } // a fresh editor per opening, so widget changes are never overwritten
     var tab by rememberSaveable { mutableStateOf(Tab.DASH) }
 
-    fun openNote(id: String) { app.prefs.edit().putString("lastNote", id).apply(); openGen++; drawTarget = null; editing = id }
+    fun reallyOpen(id: String, locked: Boolean) { app.prefs.edit().putString("lastNote", id).putBoolean("lastLocked", locked).apply(); openGen++; drawTarget = null; editing = id }
+    fun openNote(id: String) {
+        scope.launch {
+            val locked = app.db.notes().get(id)?.locked == true
+            if (locked) requireUnlock { reallyOpen(id, true) } else reallyOpen(id, false)
+        }
+    }
     fun closeNote() { app.prefs.edit().remove("lastNote").apply(); editing = null; drawTarget = null; startAction = null }
 
     // Requests coming from widgets (new note, audio, photo, checklist, open a note) and from the feed.
@@ -59,6 +74,7 @@ fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSetti
     }
     val route = when { editing == null -> "home"; drawTarget != null -> "draw"; else -> "edit" }
 
+    CompositionLocalProvider(LocalRequireUnlock provides requireUnlock) {
     Crossfade(targetState = route, label = "route") { r ->
         when (r) {
             "edit" -> evm?.let { EditorScreen(it, startAction, { startAction = null }, onBack = { closeNote() }, onDraw = { att -> drawTarget = att }) }
@@ -76,7 +92,7 @@ fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSetti
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant, tonalElevation = 0.dp) {
                         Tab.values().forEach { t ->
                             NavigationBarItem(selected = tab == t, onClick = { tab = t },
-                                icon = { Icon(when (t) { Tab.DASH -> Icons.Outlined.Dashboard; Tab.NOTES -> Icons.Outlined.StickyNote2; Tab.MEDIA -> Icons.Outlined.PermMedia; Tab.PAPER -> Icons.Outlined.Texture }, t.label) },
+                                icon = { Icon(when (t) { Tab.DASH -> Icons.Outlined.Dashboard; Tab.NOTES -> Icons.Outlined.StickyNote2; Tab.CAL -> Icons.Outlined.CalendarMonth; Tab.MEDIA -> Icons.Outlined.PermMedia; Tab.MORE -> Icons.Outlined.MoreHoriz }, t.label) },
                                 label = { Text(t.label) })
                         }
                     }
@@ -86,11 +102,14 @@ fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSetti
                     when (tab) {
                         Tab.DASH -> DashboardScreen(onOpen = { openNote(it) }, onAction = { app.launch.value = LaunchRequest(it, null) })
                         Tab.NOTES -> HomeScreen(vm, onOpen = { openNote(it) })
+                        Tab.CAL -> CalendarScreen(onOpen = { openNote(it) })
                         Tab.MEDIA -> MediaGalleryScreen(onOpen = { openNote(it) })
-                        Tab.PAPER -> AppearanceScreen(settings, onSettings)
+                        Tab.MORE -> MoreScreen(settings, onSettings, onOpen = { openNote(it) })
                     }
                 }
             }
         }
     }
+    }
+    unlockAction?.let { act -> UnlockDialog(onSuccess = { unlockAction = null; act() }, onCancel = { unlockAction = null }) }
 }
