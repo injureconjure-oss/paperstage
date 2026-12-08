@@ -83,7 +83,18 @@ class NoteRepository(private val db: PaperDatabase, private val ctx: Context) {
     suspend fun unlockEverything() { dao.unlockAll(); org.publicAllFolders(); changed() }
 
     // ---- folders ----
-    suspend fun saveFolder(f: FolderEntity) { org.upsertFolder(f); changed() }
+    suspend fun saveFolder(f: FolderEntity) {
+        val parentHidden = f.parentId?.let { pid -> org.folders().firstOrNull { it.id == pid }?.hidden } == true
+        org.upsertFolder(if (parentHidden) f.copy(hidden = true) else f); changed() // подпапка скрытой папки тоже скрыта
+    }
+    suspend fun setNoteHidden(id: String, v: Boolean) { dao.setHidden(id, v); changed() }
+    /** Скрывает или показывает папку вместе со всеми вложенными. */
+    suspend fun setFolderHidden(id: String, v: Boolean) {
+        val all = org.folders()
+        fun sub(x: String): List<String> = listOf(x) + all.filter { it.parentId == x }.flatMap { sub(it.id) }
+        org.setFoldersHidden(sub(id), v); changed()
+    }
+    suspend fun setShowHidden(v: Boolean) { org.setFlag(FlagEntity("showHidden", if (v) 1 else 0)); changed() }
     suspend fun deleteFolder(f: FolderEntity) {
         org.clearFolder(f.id); org.reparent(f.id, f.parentId); org.deleteFolder(f.id); changed()
     }

@@ -5,7 +5,8 @@ import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "folders")
 data class FolderEntity(@PrimaryKey val id: String, val name: String, val parentId: String? = null,
-                        val color: Long? = null, val isPrivate: Boolean = false, val createdAt: Long)
+                        val color: Long? = null, val isPrivate: Boolean = false, val createdAt: Long,
+                        val hidden: Boolean = false)
 
 @Entity(tableName = "tags")
 data class TagEntity(@PrimaryKey val id: String, val name: String)
@@ -22,9 +23,12 @@ data class VersionEntity(@PrimaryKey val id: String, val noteId: String, val cre
 
 @Dao
 interface OrgDao {
-    @Query("SELECT * FROM folders ORDER BY name") fun observeFolders(): Flow<List<FolderEntity>>
+    @Query("SELECT * FROM folders f WHERE f.hidden = 0 OR EXISTS (SELECT 1 FROM app_flags WHERE name = 'showHidden' AND value = 1) ORDER BY f.name") fun observeFolders(): Flow<List<FolderEntity>>
     @Query("SELECT * FROM folders") suspend fun folders(): List<FolderEntity>
     @Upsert suspend fun upsertFolder(f: FolderEntity)
+    @Query("UPDATE folders SET hidden = :v WHERE id IN (:ids)") suspend fun setFoldersHidden(ids: List<String>, v: Boolean)
+    @Query("SELECT value FROM app_flags WHERE name = 'showHidden'") fun observeShowHidden(): Flow<Int?>
+    @Upsert suspend fun setFlag(f: FlagEntity)
     @Query("UPDATE folders SET isPrivate = 0") suspend fun publicAllFolders()
     @Query("DELETE FROM folders WHERE id = :id") suspend fun deleteFolder(id: String)
     @Query("UPDATE notes SET folderId = NULL WHERE folderId = :id") suspend fun clearFolder(id: String)

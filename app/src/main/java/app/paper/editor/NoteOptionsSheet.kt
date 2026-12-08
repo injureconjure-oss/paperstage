@@ -86,6 +86,7 @@ fun NoteOptionsSheet(vm: EditorViewModel, onDismiss: () -> Unit, onHistory: () -
             item {
                 Toggle("Избранное", n?.favorite == true) { v -> scope.launch { repo.setFavorite(id, v) } }
                 Toggle("Закрепить", n?.pinned == true) { v -> scope.launch { repo.setPinned(id, v) } }
+                Toggle("Скрытая (видна, только если включён показ скрытых)", n?.hidden == true) { v -> scope.launch { vm.flush(); repo.setNoteHidden(id, v) } }
                 Toggle("Защитить PIN / отпечатком", n?.locked == true) { v ->
                     if (v) { if (SecurityStore.hasPin(ctx)) scope.launch { vm.flush(); repo.setLocked(id, true) } else pinDialog = true }
                     else requireUnlock { scope.launch { repo.setLocked(id, false) } }

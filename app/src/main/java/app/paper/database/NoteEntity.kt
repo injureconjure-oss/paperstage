@@ -26,6 +26,7 @@ data class NoteEntity(
     val locked: Boolean = false,
     val labelColor: Long? = null,
     val openTasks: Int = 0,
+    val hidden: Boolean = false,
 )
 
 /** Structured document block. type: PARAGRAPH, HEADING, CHECK, BULLET, NUMBER, QUOTE, DIVIDER, IMAGE, VIDEO, AUDIO, FILE, TABLE */

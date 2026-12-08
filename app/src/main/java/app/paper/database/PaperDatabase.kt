@@ -11,9 +11,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         NoteEntity::class, BlockEntity::class, AttachmentEntity::class, FolderEntity::class,
         TagEntity::class, NoteTagEntity::class, ReminderEntity::class, VersionEntity::class,
-        SourceEntity::class, ThoughtEntity::class
+        SourceEntity::class, ThoughtEntity::class, FlagEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class PaperDatabase : RoomDatabase() {
@@ -67,8 +67,17 @@ object DbFactory {
         }
     }
 
+    /** Скрытые заметки и папки + настройка «показывать скрытые». */
+    val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `notes` ADD COLUMN `hidden` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `folders` ADD COLUMN `hidden` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `app_flags` (`name` TEXT NOT NULL, `value` INTEGER NOT NULL, PRIMARY KEY(`name`))")
+        }
+    }
+
     fun create(ctx: Context): PaperDatabase =
         Room.databaseBuilder(ctx, PaperDatabase::class.java, "paper.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .build()
 }

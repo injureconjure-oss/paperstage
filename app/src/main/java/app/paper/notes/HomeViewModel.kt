@@ -63,5 +63,6 @@ class HomeViewModel(private val repo: NoteRepository, db: app.paper.database.Pap
     fun trash(n: NoteEntity) = viewModelScope.launch { repo.trash(n.id) }
     fun saveFolder(f: FolderEntity) = viewModelScope.launch { repo.saveFolder(f) }
     fun newFolder(name: String, parent: String?, isPrivate: Boolean) = saveFolder(FolderEntity(UUID.randomUUID().toString(), name, parent, null, isPrivate, System.currentTimeMillis()))
+    fun setFolderHidden(f: FolderEntity, v: Boolean) = viewModelScope.launch { repo.setFolderHidden(f.id, v) }
     fun deleteFolder(f: FolderEntity) = viewModelScope.launch { if (folder.value == f.id) folder.value = null; repo.deleteFolder(f) }
 }

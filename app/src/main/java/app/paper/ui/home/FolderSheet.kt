@@ -47,18 +47,19 @@ fun FolderSheet(vm: HomeViewModel, folders: List<FolderEntity>, selected: String
             item { TextButton(onClick = { creating = true }) { Icon(Icons.Outlined.CreateNewFolder, null); Spacer(Modifier.width(6.dp)); Text("Новая папка") }; Spacer(Modifier.height(24.dp)) }
         }
     }
-    if (creating) FolderDialog(null, folders, onDismiss = { creating = false }, onSave = { name, parent, priv ->
+    if (creating) FolderDialog(null, folders, onDismiss = { creating = false }, onSave = { name, parent, priv, hid ->
         if (priv && !SecurityStore.hasPin(ctx)) Toast.makeText(ctx, "Сначала задайте PIN: Ещё → Безопасность", Toast.LENGTH_LONG).show()
-        else vm.newFolder(name, parent, priv); creating = false
+        else vm.saveFolder(FolderEntity(java.util.UUID.randomUUID().toString(), name, parent, null, priv, System.currentTimeMillis(), hid)); creating = false
     }, onDelete = null)
-    editing?.let { f -> FolderDialog(f, folders, onDismiss = { editing = null }, onSave = { name, parent, priv ->
+    editing?.let { f -> FolderDialog(f, folders, onDismiss = { editing = null }, onSave = { name, parent, priv, hid ->
         if (priv && !f.isPrivate && !SecurityStore.hasPin(ctx)) Toast.makeText(ctx, "Сначала задайте PIN: Ещё → Безопасность", Toast.LENGTH_LONG).show()
-        else vm.saveFolder(f.copy(name = name, parentId = parent, isPrivate = priv)); editing = null
+        else { vm.saveFolder(f.copy(name = name, parentId = parent, isPrivate = priv)); if (hid != f.hidden) vm.setFolderHidden(f, hid) }; editing = null
     }, onDelete = { vm.deleteFolder(f); editing = null }) }
 }
 
 @Composable
-private fun FolderDialog(f: FolderEntity?, all: List<FolderEntity>, onDismiss: () -> Unit, onSave: (String, String?, Boolean) -> Unit, onDelete: (() -> Unit)?) {
+private fun FolderDialog(f: FolderEntity?, all: List<FolderEntity>, onDismiss: () -> Unit, onSave: (String, String?, Boolean, Boolean) -> Unit, onDelete: (() -> Unit)?) {
+    var hid by remember { mutableStateOf(f?.hidden ?: false) }
     var name by remember { mutableStateOf(f?.name ?: "") }
     var parent by remember { mutableStateOf(f?.parentId) }
     var priv by remember { mutableStateOf(f?.isPrivate ?: false) }
@@ -74,9 +75,10 @@ private fun FolderDialog(f: FolderEntity?, all: List<FolderEntity>, onDismiss: (
                     items(all.filter { it.id !in blocked }, key = { it.id }) { p -> FilterChip(selected = parent == p.id, onClick = { parent = p.id }, label = { Text(p.name) }) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Приватная (скрыта, нужен PIN)", Modifier.weight(1f)); Switch(priv, { priv = it }) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Скрытая (с подпапками, без PIN)", Modifier.weight(1f)); Switch(hid, { hid = it }) }
                 onDelete?.let { TextButton(onClick = it) { Text("Удалить папку (заметки останутся)", color = MaterialTheme.colorScheme.error) } }
             }
         },
-        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onSave(name.trim(), parent, priv) }) { Text("Сохранить") } },
+        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onSave(name.trim(), parent, priv, hid) }) { Text("Сохранить") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } })
 }

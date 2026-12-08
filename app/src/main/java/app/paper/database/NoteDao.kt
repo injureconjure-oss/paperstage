@@ -5,13 +5,13 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface NoteDao {
-    @Query("""SELECT * FROM notes n WHERE n.trashedAt IS NULL AND n.archived = 0 AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1))
+    @Query("""SELECT * FROM notes n WHERE n.trashedAt IS NULL AND ${Vis.N} AND n.archived = 0 AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1))
               AND (:q = '' OR n.title LIKE '%' || :q || '%' OR n.searchText LIKE '%' || :q || '%')
               ORDER BY n.pinned DESC, n.updatedAt DESC""")
     fun observe(q: String): Flow<List<NoteEntity>>
 
     /** folderId == null shows everything outside private folders; a folder id shows that folder (even a private one). */
-    @Query("""SELECT * FROM notes n WHERE n.trashedAt IS NULL AND n.archived = 0
+    @Query("""SELECT * FROM notes n WHERE n.trashedAt IS NULL AND ${Vis.N} AND n.archived = 0
               AND (:q = '' OR n.title LIKE '%' || :q || '%' OR n.searchText LIKE '%' || :q || '%')
               AND (:folderId IS NULL OR n.folderId = :folderId)
               AND (:folderId IS NOT NULL OR (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1)))
@@ -21,13 +21,14 @@ interface NoteDao {
 
     @Query("SELECT * FROM notes WHERE id = :id") fun observeOne(id: String): Flow<NoteEntity?>
     @Query("SELECT * FROM notes WHERE trashedAt IS NOT NULL ORDER BY trashedAt DESC") fun observeTrashed(): Flow<List<NoteEntity>>
-    @Query("SELECT * FROM notes n WHERE n.trashedAt IS NULL AND n.archived = 1 AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1)) ORDER BY n.updatedAt DESC") fun observeArchived(): Flow<List<NoteEntity>>
-    @Query("SELECT * FROM notes n WHERE n.trashedAt IS NULL AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1)) ORDER BY n.createdAt DESC") fun observeCalendar(): Flow<List<NoteEntity>>
+    @Query("SELECT * FROM notes n WHERE n.trashedAt IS NULL AND ${Vis.N} AND n.archived = 1 AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1)) ORDER BY n.updatedAt DESC") fun observeArchived(): Flow<List<NoteEntity>>
+    @Query("SELECT * FROM notes n WHERE n.trashedAt IS NULL AND ${Vis.N} AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1)) ORDER BY n.createdAt DESC") fun observeCalendar(): Flow<List<NoteEntity>>
     @Query("SELECT id FROM notes WHERE trashedAt IS NOT NULL AND trashedAt < :cutoff") suspend fun trashedBefore(cutoff: Long): List<String>
     @Query("SELECT * FROM notes WHERE id = :id") suspend fun get(id: String): NoteEntity?
     @Query("SELECT * FROM notes WHERE folderId = :f AND trashedAt IS NULL ORDER BY createdAt") suspend fun inFolder(f: String): List<NoteEntity>
 
     @Upsert suspend fun upsert(note: NoteEntity)
+    @Query("UPDATE notes SET hidden = :v WHERE id = :id") suspend fun setHidden(id: String, v: Boolean)
     @Query("DELETE FROM notes WHERE id = :id") suspend fun delete(id: String)
     @Query("UPDATE notes SET pinned = :v WHERE id = :id") suspend fun setPinned(id: String, v: Boolean)
     @Query("UPDATE notes SET favorite = :v WHERE id = :id") suspend fun setFavorite(id: String, v: Boolean)
@@ -48,20 +49,26 @@ interface BlockDao {
     @Query("UPDATE blocks SET checked = 1 - checked WHERE id = :id") suspend fun toggle(id: String)
     @Query("""SELECT b.id AS id, b.noteId AS noteId, b.text AS text, b.checked AS checked, n.title AS title
               FROM blocks b JOIN notes n ON n.id = b.noteId
-              WHERE b.type = 'CHECK' AND b.text != '' AND n.trashedAt IS NULL AND n.archived = 0 AND n.locked = 0 AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1))
+              WHERE b.type = 'CHECK' AND b.text != '' AND n.trashedAt IS NULL AND ${Vis.N} AND n.archived = 0 AND n.locked = 0 AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1))
               ORDER BY b.checked ASC, n.updatedAt DESC, b.position ASC LIMIT :limit""")
     suspend fun tasks(limit: Int): List<TaskRow>
     @Query("""SELECT b.id AS id, b.noteId AS noteId, b.text AS text, b.checked AS checked, n.title AS title
               FROM blocks b JOIN notes n ON n.id = b.noteId
-              WHERE b.type = 'CHECK' AND b.text != '' AND n.trashedAt IS NULL AND n.archived = 0 AND n.locked = 0 AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1))
+              WHERE b.type = 'CHECK' AND b.text != '' AND n.trashedAt IS NULL AND ${Vis.N} AND n.archived = 0 AND n.locked = 0 AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1))
               ORDER BY b.checked ASC, n.updatedAt DESC, b.position ASC LIMIT :limit""")
     fun observeTasks(limit: Int): Flow<List<TaskRow>>
 
     @Query("""SELECT b.id AS id, b.noteId AS noteId, b.text AS text, n.title AS title, n.folderId AS folderId, n.updatedAt AS updatedAt
               FROM blocks b JOIN notes n ON n.id = b.noteId
-              WHERE b.type = 'LINK' AND b.text != '' AND n.trashedAt IS NULL AND n.archived = 0 AND n.locked = 0 AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1))
+              WHERE b.type = 'LINK' AND b.text != '' AND n.trashedAt IS NULL AND ${Vis.N} AND n.archived = 0 AND n.locked = 0 AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1))
               ORDER BY n.updatedAt DESC, b.position ASC""")
     fun observeLinks(): Flow<List<LinkRow>>
+
+    @Query("""SELECT b.id AS id, b.noteId AS noteId, b.text AS text, n.title AS title, n.folderId AS folderId, n.updatedAt AS updatedAt
+              FROM blocks b JOIN notes n ON n.id = b.noteId
+              WHERE b.type = 'LINK' AND b.text != '' AND n.trashedAt IS NULL AND ${Vis.N} AND n.archived = 0 AND n.locked = 0 AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1))
+              ORDER BY n.updatedAt DESC, b.position ASC""")
+    suspend fun links(): List<LinkRow>
 }
 
 /** Ссылка из заметки (блок LINK) вместе с заметкой, где она лежит. */
@@ -73,7 +80,7 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments WHERE id = :id") suspend fun get(id: String): AttachmentEntity?
     @Query("DELETE FROM attachments WHERE noteId = :id") suspend fun deleteForNote(id: String)
     @Query("""SELECT a.* FROM attachments a JOIN notes n ON n.id = a.noteId
-              WHERE n.trashedAt IS NULL AND n.locked = 0 AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1))
+              WHERE n.trashedAt IS NULL AND ${Vis.N} AND n.locked = 0 AND (n.folderId IS NULL OR n.folderId NOT IN (SELECT id FROM folders WHERE isPrivate = 1))
               AND EXISTS (SELECT 1 FROM blocks b WHERE b.attachmentId = a.id)
               ORDER BY a.createdAt DESC""")
     fun observeAll(): Flow<List<AttachmentEntity>>
