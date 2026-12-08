@@ -182,6 +182,7 @@ class EditorViewModel(
         return s.copy(blocks = nb, focus = FocusReq(tail.id, 0, ++tick))
     }
 
+    fun insertLink(url: String, title: String) = edit { insertAfterActive(it, EBlock(newId(), BT.LINK, LinkData(title, url).encode())) }
     fun insertDivider() = edit { insertAfterActive(it, EBlock(newId(), BT.DIVIDER)) }
     fun insertDrawing(attId: String) {
         repo.addAttachmentAsync(AttachmentEntity(attId, noteId, "DRAWING", "Рисунок", "image/png",
@@ -231,7 +232,7 @@ class EditorViewModel(
         val now = System.currentTimeMillis()
         val b0 = base ?: NoteEntity(id = noteId, createdAt = now, updatedAt = now)
         val texts = s.blocks.filter { it.type in BT.TEXT && it.text.isNotBlank() }.map { it.text }
-        val searchable = s.blocks.filter { (it.type in BT.TEXT || it.type in BT.MEDIA) && it.text.isNotBlank() }.map { it.text }
+        val searchable = s.blocks.filter { (it.type in BT.TEXT || it.type in BT.MEDIA || it.type == BT.LINK) && it.text.isNotBlank() }.map { it.text }
         val note = b0.copy(
             title = s.title, preview = texts.take(5).joinToString("\n").take(280), searchText = searchable.joinToString("\n"),
             backgroundId = s.backgroundId, styleJson = NoteStyleJson.encode(s.style), hasImages = s.blocks.any { it.type == BT.DRAWING || it.type == BT.IMAGE },

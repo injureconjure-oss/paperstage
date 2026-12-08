@@ -12,6 +12,7 @@ import app.paper.database.BlockEntity
 import app.paper.database.NoteEntity
 import app.paper.draw.DrawingStore
 import app.paper.editor.BT
+import app.paper.editor.LinkData
 import app.paper.editor.Span
 import app.paper.editor.SpanJson
 import app.paper.media.AttachmentStore
@@ -55,6 +56,7 @@ object Exporter {
                 BT.BULLET -> appendLine("• ${b.text}"); BT.NUMBER -> appendLine("$n. ${b.text}")
                 BT.CHECK -> appendLine((if (b.checked) "[x] " else "[ ] ") + b.text); BT.QUOTE -> appendLine("> ${b.text}")
                 BT.DIVIDER -> appendLine("-----"); BT.DRAWING -> appendLine("[рисунок]")
+                BT.LINK -> appendLine(LinkData.parse(b.text).let { if (it.title.isBlank()) it.url else "${it.title}: ${it.url}" })
                 BT.IMAGE, BT.VIDEO, BT.AUDIO, BT.FILE -> appendLine("[${b.type.lowercase()}: ${b.text}]")
                 else -> appendLine(b.text)
             }
@@ -75,6 +77,7 @@ object Exporter {
                 BT.HEADING -> appendLine("## $styled"); BT.BULLET -> appendLine("- $styled"); BT.NUMBER -> appendLine("$n. $styled")
                 BT.CHECK -> appendLine("- [${if (b.checked) "x" else " "}] $styled"); BT.QUOTE -> appendLine("> $styled")
                 BT.DIVIDER -> appendLine("---")
+                BT.LINK -> appendLine(LinkData.parse(b.text).let { "[${it.label}](${it.url})" })
                 BT.IMAGE, BT.DRAWING -> appendLine("![${b.text}](attachments/$file)")
                 BT.VIDEO, BT.AUDIO, BT.FILE -> appendLine("[${b.text.ifBlank { file ?: "файл" }}](attachments/$file)")
                 else -> appendLine(styled)
@@ -101,6 +104,7 @@ object Exporter {
                 BT.HEADING -> append("<h2>$styled</h2>"); BT.BULLET, BT.NUMBER -> append("<li>$styled</li>")
                 BT.CHECK -> append("<li>${if (b.checked) "&#9745;" else "&#9744;"} $styled</li>"); BT.QUOTE -> append("<blockquote>$styled</blockquote>")
                 BT.DIVIDER -> append("<hr>")
+                BT.LINK -> append(LinkData.parse(b.text).let { "<p><a href=\"${esc(it.url)}\" style=\"display:inline-block;padding:.5em 1em;border-radius:1.5em;background:#e6ecf5;text-decoration:none;color:#1f2d44\">&#127760; ${esc(it.label)}</a></p>" })
                 BT.IMAGE, BT.DRAWING -> append("<figure><img src=\"attachments/$file\" alt=\"\"><figcaption>${esc(b.text)}</figcaption></figure>")
                 BT.VIDEO -> append("<video controls src=\"attachments/$file\"></video><p>${esc(b.text)}</p>")
                 BT.AUDIO -> append("<audio controls src=\"attachments/$file\"></audio><p>${esc(b.text)}</p>")
@@ -162,6 +166,7 @@ object Exporter {
                         if (b.text.isNotBlank()) text(b.text, 10f)
                     }
                 }
+                BT.LINK -> text(LinkData.parse(b.text).let { if (it.title.isBlank()) it.url else "${it.title} - ${it.url}" }, 12f)
                 BT.VIDEO, BT.AUDIO, BT.FILE -> text("[${b.type.lowercase()}] ${b.text}", 12f)
                 else -> {
                     val sb = SpannableStringBuilder(prefix + b.text); val o = prefix.length

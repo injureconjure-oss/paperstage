@@ -73,6 +73,7 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
     var recorder by remember { mutableStateOf(false) }
     var options by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf(false) }
+    var linkDialog by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     fun importAll(uris: List<Uri>, cleanup: File? = null) {
@@ -178,10 +179,11 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
                     item { Spacer(Modifier.height(160.dp)) }
                 }
             }
-            Toolbar(vm, st, textColor, media, onDraw = { onDraw("") })
+            Toolbar(vm, st, textColor, media, onDraw = { onDraw("") }, onLink = { linkDialog = true })
         }
     }
 
+    if (linkDialog) LinkDialog(null, { linkDialog = false }) { d -> vm.insertLink(d.url, d.title); linkDialog = false }
     if (recorder) RecorderSheet(vm.noteId) { recorder = false }
     if (options) NoteOptionsSheet(vm, { options = false }, { options = false; history = true }, { options = false; onBack() })
     if (history) VersionsSheet(vm) { history = false }
@@ -209,6 +211,7 @@ private fun BlockRow(b: EBlock, number: Int, focusReq: FocusReq?, vm: EditorView
             IconButton(onClick = { vm.removeBlock(b.id) }, Modifier.size(32.dp)) { Icon(Icons.Outlined.Close, "Удалить", tint = color.copy(.5f), modifier = Modifier.size(16.dp)) }
         }
         BT.DRAWING -> DrawingRow(b, noteId, color, vm, onDraw)
+        BT.LINK -> LinkBlock(b, color, vm)
         BT.IMAGE, BT.VIDEO, BT.AUDIO, BT.FILE -> AttachmentBlock(b.id, b.type, b.attachmentId, b.text, noteId, color, vm)
         else -> TextRow(b, number, focusReq, vm, color, hint, ns)
     }
@@ -292,7 +295,7 @@ private fun SmallBtn(icon: ImageVector, onClick: () -> Unit) {
 class MediaActions(val pickImage: () -> Unit, val camera: () -> Unit, val pickVideo: () -> Unit, val recordVideo: () -> Unit, val mic: () -> Unit, val attach: () -> Unit)
 
 @Composable
-private fun Toolbar(vm: EditorViewModel, st: EditorState, color: Color, media: MediaActions, onDraw: () -> Unit) {
+private fun Toolbar(vm: EditorViewModel, st: EditorState, color: Color, media: MediaActions, onDraw: () -> Unit, onLink: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .94f), tonalElevation = 0.dp, shadowElevation = 4.dp) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TB(Icons.Outlined.Undo, "Отменить", enabled = st.canUndo) { vm.undo() }
@@ -307,6 +310,7 @@ private fun Toolbar(vm: EditorViewModel, st: EditorState, color: Color, media: M
             TB(Icons.Outlined.CheckBox, "Чек-лист") { vm.setType(BT.CHECK) }
             TB(Icons.Outlined.FormatQuote, "Цитата") { vm.setType(BT.QUOTE) }
             TB(Icons.Outlined.HorizontalRule, "Разделитель") { vm.insertDivider() }
+            TB(Icons.Outlined.Link, "Ссылка", onClick = onLink)
             TB(Icons.Outlined.Brush, "Рисовать", onClick = onDraw)
             TB(Icons.Outlined.Image, "Фото из галереи") { media.pickImage() }
             TB(Icons.Outlined.PhotoCamera, "Камера") { media.camera() }
