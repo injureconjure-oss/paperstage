@@ -33,7 +33,9 @@ data class TBlock(val type: String, val text: String = "")
 data class Template(
     val key: String, val group: String, val title: String, val hint: String, val icon: ImageVector,
     val folder: List<String>, val noteTitle: String, val blocks: List<TBlock>, val start: String? = null,
-    val tags: List<String> = emptyList()
+    val tags: List<String> = emptyList(),
+    /** true: шаблон открывает одну постоянную заметку (если она уже есть), а не создаёт новую */
+    val persistent: Boolean = false
 )
 
 private fun h(t: String) = TBlock(BT.HEADING, t)
@@ -48,7 +50,7 @@ object Templates {
 
     private fun wish(key: String, what: String, icon: ImageVector) = Template(
         key, "Хочу (желаемое)", what, "Ссылки на товары сами сгруппируются по магазинам", icon,
-        listOf("Покупки", "Желаемое", what), "Хочу: $what", listOf(h("Хочу: $what"), p()), start = "LINK"
+        listOf("Покупки", "Желаемое", what), "Хочу: $what", listOf(h("Хочу: $what"), p()), start = "LINK", persistent = true
     )
 
     fun all(): List<Template> = listOf(
@@ -65,9 +67,9 @@ object Templates {
         wish("wish_home", "Для дома", Icons.Outlined.Home),
         wish("wish_other", "Другое", Icons.Outlined.Favorite),
         Template("to_read", "Читать и смотреть", "Что почитать", "Список книг, которые хочется прочитать", Icons.Outlined.MenuBook,
-            listOf("Книги и фильмы", "Что почитать"), "Что почитать", listOf(h("Что почитать"), c(), c(), c())),
+            listOf("Книги и фильмы", "Что почитать"), "Что почитать", listOf(h("Что почитать"), c(), c(), c()), persistent = true),
         Template("to_watch", "Читать и смотреть", "Что посмотреть", "Список фильмов и сериалов", Icons.Outlined.Movie,
-            listOf("Книги и фильмы", "Что посмотреть"), "Что посмотреть", listOf(h("Что посмотреть"), c(), c(), c())),
+            listOf("Книги и фильмы", "Что посмотреть"), "Что посмотреть", listOf(h("Что посмотреть"), c(), c(), c()), persistent = true),
         Template("fl_track", "Музыка", "Трек в FL Studio", "Темп, тональность, жанр, синты, эффекты, чек-лист и структура", Icons.Outlined.Tune,
             listOf("Музыка", "Треки"), "Новый трек", emptyList()),
         Template("score", "Музыка", "Личная партитура", "Секреты Геса: ноты, схемы, слова, ссылки, числа компрессии", Icons.Outlined.MusicNote,
@@ -101,6 +103,14 @@ object Templates {
 
     suspend fun create(app: PaperApp, t: Template): String {
         val folderId = ensureFolder(app, t.folder)
+        if (t.persistent && folderId != null) {
+            val list = app.db.notes().inFolder(folderId)
+            val old = list.firstOrNull { it.title == t.noteTitle } ?: list.firstOrNull()
+            if (old != null) {
+                if (old.archived) app.db.notes().setArchived(old.id, false)
+                return old.id
+            }
+        }
         val now = System.currentTimeMillis()
         val nid = UUID.randomUUID().toString()
         val src = t.blocks.toMutableList()
