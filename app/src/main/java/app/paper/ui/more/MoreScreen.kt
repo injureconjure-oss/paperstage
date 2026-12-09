@@ -42,20 +42,20 @@ fun MoreScreen(settings: ThemeSettings, onSettings: (ThemeSettings) -> Unit, onO
             Text("Ещё", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(20.dp))
             val app = LocalContext.current.applicationContext as PaperApp
             val thoughtsOn by app.thoughtsOn.collectAsState()
-            ListItem(headlineContent = { Text("Раздел «Мысли»") },
+            ListItem(colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent), headlineContent = { Text("Раздел «Мысли»") },
                 supportingContent = { Text("Стикеры к песне, фильму или книге с таймкодом") },
                 leadingContent = { Icon(Icons.Outlined.Lightbulb, null) },
                 trailingContent = { Switch(checked = thoughtsOn, onCheckedChange = { app.setThoughtsOn(it) }) })
             val showHidden by app.db.org().observeShowHidden().collectAsState(null)
             val hiddenScope = rememberCoroutineScope()
-            ListItem(headlineContent = { Text("Показывать скрытые") },
+            ListItem(colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent), headlineContent = { Text("Показывать скрытые") },
                 supportingContent = { Text("Скрытые заметки и папки видны, только пока включено") },
                 leadingContent = { Icon(Icons.Outlined.VisibilityOff, null) },
                 trailingContent = { Switch(checked = showHidden == 1, onCheckedChange = { v -> hiddenScope.launch { app.notes.setShowHidden(v) } }) })
             listOf(Triple("theme", "Оформление", Icons.Outlined.Palette), Triple("reminders", "Напоминания", Icons.Outlined.Notifications),
                 Triple("archive", "Архив", Icons.Outlined.Archive), Triple("trash", "Корзина", Icons.Outlined.Delete),
                 Triple("stickers", "Стикеры", Icons.Outlined.EmojiEmotions), Triple("scorebg", "Фон партитуры", Icons.Outlined.LibraryMusic), Triple("security", "Безопасность", Icons.Outlined.Lock), Triple("links", "Ссылки по магазинам", Icons.Outlined.Storefront), Triple("bookmarks", "Закладки браузера", Icons.Outlined.Bookmarks), Triple("backup", "Копии и импорт", Icons.Outlined.Backup)).forEach { (k, t, ic) ->
-                ListItem(headlineContent = { Text(t) }, leadingContent = { Icon(ic, null) }, modifier = Modifier.clickable { sub = k })
+                ListItem(colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent), headlineContent = { Text(t) }, leadingContent = { Icon(ic, null) }, modifier = Modifier.clickable { sub = k })
             }
         }
     } else Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -88,7 +88,7 @@ private fun RemindersPage(onOpen: (String) -> Unit) {
     LazyColumn {
         items(reminders, key = { it.id }) { r ->
             val n = notes.firstOrNull { it.id == r.noteId }
-            ListItem(headlineContent = { Text(n?.title?.ifBlank { "Без названия" } ?: "Заметка") },
+            ListItem(colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent), headlineContent = { Text(n?.title?.ifBlank { "Без названия" } ?: "Заметка") },
                 supportingContent = { Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(r.fireAt)) + when (r.repeatMode) { "DAILY" -> " · каждый день"; "WEEKLY" -> " · каждую неделю"; "MONTHLY" -> " · каждый месяц"; else -> "" }) },
                 trailingContent = { IconButton(onClick = { scope.launch { app.notes.clearReminders(r.noteId) } }) { Icon(Icons.Outlined.Close, "Отменить") } },
                 modifier = Modifier.clickable { onOpen(r.noteId) })
@@ -107,7 +107,7 @@ private fun TrashPage(archive: Boolean, onOpen: (String) -> Unit) {
         if (notes.isEmpty()) Box(Modifier.fillMaxSize(), Alignment.Center) { Text(if (archive) "Архив пуст" else "Корзина пуста", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         LazyColumn {
             items(notes, key = { it.id }) { n ->
-                ListItem(headlineContent = { Text(n.title.ifBlank { "Без названия" }, maxLines = 1) },
+                ListItem(colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent), headlineContent = { Text(n.title.ifBlank { "Без названия" }, maxLines = 1) },
                     supportingContent = { Text(if (n.locked) "Заметка защищена" else n.preview.replace('\n', ' '), maxLines = 1) },
                     trailingContent = {
                         Row {

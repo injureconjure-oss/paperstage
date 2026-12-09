@@ -1,5 +1,6 @@
 package app.paper.navigation
 
+import androidx.compose.ui.draw.blur
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -109,8 +110,9 @@ fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSetti
               // Общий фон приложения: картинка из «Оформления» на всех вкладках
               val globalBg = rememberBg("home", settings.homeBg)
               if (globalBg != null) {
-                  BgImage(globalBg, Modifier.fillMaxSize())
-                  Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = .55f)))
+                  val glass = app.ui.bgMode == "glass" || app.ui.bgMode == "darkglass"
+                  BgImage(globalBg, if (glass) Modifier.fillMaxSize().blur(24.dp) else Modifier.fillMaxSize())
+                  Box(Modifier.fillMaxSize().background((if (app.ui.bgMode == "darkglass") Color.Black else MaterialTheme.colorScheme.background).copy(alpha = app.ui.bgDim)))
               }
               Scaffold(
                 containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground,

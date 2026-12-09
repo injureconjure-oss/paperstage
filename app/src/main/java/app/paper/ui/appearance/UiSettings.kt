@@ -102,6 +102,19 @@ private fun UiSettingsBody() {
             Text("Кнопки «Партитура» и «Новая» переносятся: нажмите и удерживайте, затем тяните.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = { ui.resetFabs() }) { Text("Вернуть кнопки на место") }
         }
+        // ---- фон экранов
+        Column {
+            Text("Фон экранов", style = MaterialTheme.typography.titleMedium)
+            Text("Виден, когда в «Оформлении» выбрана картинка фона.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(listOf(Triple("normal", "Обычный", 0.55f), Triple("glass", "Стекло", 0.3f), Triple("darkglass", "Тёмное стекло", 0.5f),
+                    Triple("half", "Полупрозрачный", 0.3f), Triple("clear", "Прозрачный", 0f))) { (k, t, d) ->
+                    FilterChip(selected = ui.bgMode == k, onClick = { ui.putBgMode(k, d) }, label = { Text(t) })
+                }
+            }
+            Text("Затемнение: ${(ui.bgDim * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+            Slider(value = ui.bgDim, onValueChange = { ui.putBgDim(it) }, valueRange = 0f..0.9f)
+        }
         // ---- панели
         Column {
             Text("Нижнее меню и плитки быстрых действий", style = MaterialTheme.typography.titleMedium)

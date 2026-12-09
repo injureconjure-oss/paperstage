@@ -60,6 +60,12 @@ class UiPrefs(private val p: SharedPreferences) {
         return id
     }
 
+    // ---- фон экранов поверх картинки из «Оформления»
+    var bgMode by mutableStateOf(p.getString("ui_bg_mode", "normal") ?: "normal"); private set
+    var bgDim by mutableFloatStateOf(p.getFloat("ui_bg_dim", 0.55f)); private set
+    fun putBgMode(v: String, dim: Float) { bgMode = v; putBgDim(dim); p.edit().putString("ui_bg_mode", v).apply() }
+    fun putBgDim(v: Float) { bgDim = v; p.edit().putFloat("ui_bg_dim", v).apply() }
+
     // ---- нижнее меню и плитки быстрых действий: "solid", "glass", "clear", "color", "texture"
     var panelMode by mutableStateOf(p.getString("ui_panel_mode", "solid") ?: "solid"); private set
     var panelAlpha by mutableFloatStateOf(p.getFloat("ui_panel_alpha", 0.6f)); private set
