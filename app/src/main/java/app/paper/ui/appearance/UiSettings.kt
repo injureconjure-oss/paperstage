@@ -43,7 +43,7 @@ private fun rememberTexturePicker(ui: UiPrefs): () -> Unit {
                     ctx.contentResolver.openInputStream(uri)!!.use { i -> File(ctx.filesDir, "panel_tex.jpg").outputStream().use { o -> i.copyTo(o) } }
                 }.isSuccess
             }
-            if (ok) { ui.setPanelTex("file:panel_tex.jpg"); ui.setPanelMode("texture") }
+            if (ok) { ui.putPanelTex("file:panel_tex.jpg"); ui.putPanelMode("texture") }
             else Toast.makeText(ctx, "Не удалось загрузить картинку", Toast.LENGTH_LONG).show()
         }
     }
@@ -82,22 +82,22 @@ private fun UiSettingsBody() {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Что показывать на карточках заметок", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
-            SwitchRow("Название", ui.cardTitle) { ui.setCardTitle(it) }
-            SwitchRow("Текст", ui.cardText) { ui.setCardText(it) }
-            SwitchRow("Дата", ui.cardDate) { ui.setCardDate(it) }
+            SwitchRow("Название", ui.cardTitle) { ui.putCardTitle(it) }
+            SwitchRow("Текст", ui.cardText) { ui.putCardText(it) }
+            SwitchRow("Дата", ui.cardDate) { ui.putCardDate(it) }
             Spacer(Modifier.height(8.dp))
             Text("Если карточка стала стикером (внешнее оформление)", style = MaterialTheme.typography.titleSmall)
             Text("По умолчанию на стикере ничего не пишется, виден только сам стикер.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            SwitchRow("Название на стикере", ui.frameTitle) { ui.setFrameTitle(it) }
-            SwitchRow("Текст на стикере", ui.frameText) { ui.setFrameText(it) }
-            SwitchRow("Дата на стикере", ui.frameDate) { ui.setFrameDate(it) }
+            SwitchRow("Название на стикере", ui.frameTitle) { ui.putFrameTitle(it) }
+            SwitchRow("Текст на стикере", ui.frameText) { ui.putFrameText(it) }
+            SwitchRow("Дата на стикере", ui.frameDate) { ui.putFrameDate(it) }
         }
         // ---- страница заметок
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Страница «Заметки»", style = MaterialTheme.typography.titleMedium)
-            SwitchRow("Показывать стикеры-коллаж", ui.homeStickersOn) { ui.setHomeStickersOn(it) }
-            SwitchRow("Стикеры прокручиваются вместе с заметками", ui.homeStickersScroll) { ui.setHomeStickersScroll(it) }
-            SwitchRow("Стикеры под карточками заметок", ui.homeStickersBehind) { ui.setHomeStickersBehind(it) }
+            SwitchRow("Показывать стикеры-коллаж", ui.homeStickersOn) { ui.putHomeStickersOn(it) }
+            SwitchRow("Стикеры прокручиваются вместе с заметками", ui.homeStickersScroll) { ui.putHomeStickersScroll(it) }
+            SwitchRow("Стикеры под карточками заметок", ui.homeStickersBehind) { ui.putHomeStickersBehind(it) }
             Text("Стикеры ставятся значком смайла в шапке страницы. Булавки и скрепки можно крепить прямо на карточки.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Кнопки «Партитура» и «Новая» переносятся: нажмите и удерживайте, затем тяните.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = { ui.resetFabs() }) { Text("Вернуть кнопки на место") }
@@ -108,13 +108,13 @@ private fun UiSettingsBody() {
             Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(listOf("solid" to "Обычный", "glass" to "Полупрозрачный", "clear" to "Прозрачный", "color" to "Цвет", "texture" to "Текстура")) { (k, t) ->
-                    FilterChip(selected = ui.panelMode == k, onClick = { ui.setPanelMode(k) }, label = { Text(t) })
+                    FilterChip(selected = ui.panelMode == k, onClick = { ui.putPanelMode(k) }, label = { Text(t) })
                 }
             }
             if (ui.panelMode == "glass" || ui.panelMode == "color" || ui.panelMode == "texture") {
                 Spacer(Modifier.height(8.dp))
                 Text("Непрозрачность: ${(ui.panelAlpha * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
-                Slider(value = ui.panelAlpha, onValueChange = { ui.setPanelAlpha(it) }, valueRange = 0.05f..1f)
+                Slider(value = ui.panelAlpha, onValueChange = { ui.putPanelAlpha(it) }, valueRange = 0.05f..1f)
             }
             if (ui.panelMode == "color") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -122,14 +122,14 @@ private fun UiSettingsBody() {
                         val sel = ui.panelColor == c
                         Box(Modifier.size(34.dp).clip(CircleShape).background(Color(c))
                             .border(if (sel) 3.dp else 0.5.dp, if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
-                            .clickable { ui.setPanelColor(c) })
+                            .clickable { ui.putPanelColor(c) })
                     }
                 }
                 var hex by remember { mutableStateOf("") }
                 OutlinedTextField(hex, { v ->
                     hex = v
                     val t = v.trim().removePrefix("#")
-                    if (t.length == 6) t.toLongOrNull(16)?.let { ui.setPanelColor(0xFF000000L or it) }
+                    if (t.length == 6) t.toLongOrNull(16)?.let { ui.putPanelColor(0xFF000000L or it) }
                 }, singleLine = true, label = { Text("Свой цвет, например #1E2A3A") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
             if (ui.panelMode == "texture") {
@@ -141,7 +141,7 @@ private fun UiSettingsBody() {
                         val sel = ui.panelTex == b.id
                         Image(painterResource(b.res), b.name, Modifier.width(56.dp).height(56.dp).clip(RoundedCornerShape(10.dp))
                             .border(if (sel) 2.dp else 0.5.dp, if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
-                            .clickable { ui.setPanelTex(b.id) }, contentScale = ContentScale.Crop)
+                            .clickable { ui.putPanelTex(b.id) }, contentScale = ContentScale.Crop)
                     }
                 }
             }

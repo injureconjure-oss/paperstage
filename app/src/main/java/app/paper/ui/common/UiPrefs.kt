@@ -23,12 +23,12 @@ class UiPrefs(private val p: SharedPreferences) {
     var frameTitle by mutableStateOf(p.getBoolean("ui_f_title", false)); private set
     var frameText by mutableStateOf(p.getBoolean("ui_f_text", false)); private set
     var frameDate by mutableStateOf(p.getBoolean("ui_f_date", false)); private set
-    fun setCardTitle(v: Boolean) { cardTitle = v; p.edit().putBoolean("ui_c_title", v).apply() }
-    fun setCardText(v: Boolean) { cardText = v; p.edit().putBoolean("ui_c_text", v).apply() }
-    fun setCardDate(v: Boolean) { cardDate = v; p.edit().putBoolean("ui_c_date", v).apply() }
-    fun setFrameTitle(v: Boolean) { frameTitle = v; p.edit().putBoolean("ui_f_title", v).apply() }
-    fun setFrameText(v: Boolean) { frameText = v; p.edit().putBoolean("ui_f_text", v).apply() }
-    fun setFrameDate(v: Boolean) { frameDate = v; p.edit().putBoolean("ui_f_date", v).apply() }
+    fun putCardTitle(v: Boolean) { cardTitle = v; p.edit().putBoolean("ui_c_title", v).apply() }
+    fun putCardText(v: Boolean) { cardText = v; p.edit().putBoolean("ui_c_text", v).apply() }
+    fun putCardDate(v: Boolean) { cardDate = v; p.edit().putBoolean("ui_c_date", v).apply() }
+    fun putFrameTitle(v: Boolean) { frameTitle = v; p.edit().putBoolean("ui_f_title", v).apply() }
+    fun putFrameText(v: Boolean) { frameText = v; p.edit().putBoolean("ui_f_text", v).apply() }
+    fun putFrameDate(v: Boolean) { frameDate = v; p.edit().putBoolean("ui_f_date", v).apply() }
 
     // ---- положение двух кнопок на странице «Заметки»: сдвиг от угла по умолчанию, в px
     var fabVer by mutableIntStateOf(0); private set
@@ -42,13 +42,13 @@ class UiPrefs(private val p: SharedPreferences) {
     // ---- стикеры на странице «Заметки» (коллаж с булавками)
     var homeStickers by mutableStateOf(NoteStyleJson.decodeStickers(p.getString("ui_home_stickers", null))); private set
     var homeStickersOn by mutableStateOf(p.getBoolean("ui_home_stickers_on", true)); private set
-    fun setHomeStickersOn(v: Boolean) { homeStickersOn = v; p.edit().putBoolean("ui_home_stickers_on", v).apply() }
+    fun putHomeStickersOn(v: Boolean) { homeStickersOn = v; p.edit().putBoolean("ui_home_stickers_on", v).apply() }
     /** Стикеры двигаются вместе с заметками при прокрутке (по умолчанию выкл: стоят на экране). */
     var homeStickersScroll by mutableStateOf(p.getBoolean("ui_home_stickers_scroll", false)); private set
-    fun setHomeStickersScroll(v: Boolean) { homeStickersScroll = v; p.edit().putBoolean("ui_home_stickers_scroll", v).apply() }
+    fun putHomeStickersScroll(v: Boolean) { homeStickersScroll = v; p.edit().putBoolean("ui_home_stickers_scroll", v).apply() }
     /** Стикеры лежат под карточками заметок (по умолчанию выкл: поверх). В режиме коллажа всегда сверху, чтобы их можно было двигать. */
     var homeStickersBehind by mutableStateOf(p.getBoolean("ui_home_stickers_behind", false)); private set
-    fun setHomeStickersBehind(v: Boolean) { homeStickersBehind = v; p.edit().putBoolean("ui_home_stickers_behind", v).apply() }
+    fun putHomeStickersBehind(v: Boolean) { homeStickersBehind = v; p.edit().putBoolean("ui_home_stickers_behind", v).apply() }
     fun editHomeStickers(f: (List<PlacedSticker>) -> List<PlacedSticker>) {
         homeStickers = f(homeStickers)
         p.edit().putString("ui_home_stickers", NoteStyleJson.encodeStickers(homeStickers)).apply()
@@ -67,10 +67,10 @@ class UiPrefs(private val p: SharedPreferences) {
     /** id фона из каталога бумаги или "file:panel_tex.jpg" для своей картинки. */
     var panelTex by mutableStateOf(p.getString("ui_panel_tex", null)); private set
     var panelTexVer by mutableIntStateOf(0); private set
-    fun setPanelMode(v: String) { panelMode = v; p.edit().putString("ui_panel_mode", v).apply() }
-    fun setPanelAlpha(v: Float) { panelAlpha = v; p.edit().putFloat("ui_panel_alpha", v).apply() }
-    fun setPanelColor(v: Long) { panelColor = v; p.edit().putLong("ui_panel_color", v).apply() }
-    fun setPanelTex(v: String?) {
+    fun putPanelMode(v: String) { panelMode = v; p.edit().putString("ui_panel_mode", v).apply() }
+    fun putPanelAlpha(v: Float) { panelAlpha = v; p.edit().putFloat("ui_panel_alpha", v).apply() }
+    fun putPanelColor(v: Long) { panelColor = v; p.edit().putLong("ui_panel_color", v).apply() }
+    fun putPanelTex(v: String?) {
         panelTex = v; panelTexVer++
         p.edit().apply { if (v == null) remove("ui_panel_tex") else putString("ui_panel_tex", v) }.apply()
     }
