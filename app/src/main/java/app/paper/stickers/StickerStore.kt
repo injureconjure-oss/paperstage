@@ -36,7 +36,7 @@ data class ImportResult(val added: Int, val skipped: Int)
 object StickerCats {
     const val OTHER = "Другое"
     val all = listOf("Еда", "Напитки", "Кофе", "Чай", "Канцелярия", "Пуговицы", "Скрепки", "Глаза", "Буквы", "Фигуры",
-        "Печати", "Бумага", "Растения", "Украшения", OTHER)
+        "Печати", "Бумага", "Растения", "Украшения", "Слова", "Коллаж", "Животные", "Предметы", "Часы", OTHER)
 
     private class Rule(val cat: String, val tag: String, val keys: List<String>)
     private val rules = listOf(
@@ -53,6 +53,9 @@ object StickerCats {
         Rule("Бумага", "бумага", listOf("paper", "бумаг", "tape", "скотч", "лент", "note", "записк", "torn", "рван", "card", "открытк")),
         Rule("Растения", "растения", listOf("flower", "цвет", "leaf", "лист", "plant", "растен", "fern", "папорот", "tree", "дерев", "branch", "ветк", "herb")),
         Rule("Фигуры", "фигуры", listOf("star", "звезд", "heart", "сердц", "circle", "круг", "shape", "фигур", "arrow", "стрел", "sun", "солнц", "moon", "луна", "square", "квадрат", "triangle", "треуг")),
+        Rule("Животные", "животные", listOf("animal", "животн", "кот", "кошк", "dog", "собак", "bird", "птиц", "fish", "рыб", "bees", "пчел", "butterfly", "бабочк", "insect", "насеком")),
+        Rule("Часы", "часы", listOf("clock", "watch", "часы", "время")),
+        Rule("Слова", "слова", listOf("word", "слово", "label", "ярлык", "надпис", "quote", "цитат")),
         Rule("Украшения", "украшение", listOf("ring", "кольц", "brooch", "брошь", "jewel", "украшен", "pin", "булавк", "gold", "золот", "silver", "серебр", "pearl", "жемчуг", "key", "ключ")),
     )
 
@@ -81,6 +84,9 @@ object StickerStore {
     private val lock = Any()
     private val _list = MutableStateFlow<List<Sticker>>(emptyList())
     val stickers: StateFlow<List<Sticker>> = _list
+    /** Версия встроенного набора стикеров (assets/stickers/pack). Поднимается, когда в набор добавляют новые. */
+    private const val PACK_VER = 1
+    @Volatile private var packVer = 0
     @Volatile private var ready = false
     @Volatile private var appCtx: Context? = null
 
@@ -114,6 +120,7 @@ object StickerStore {
             if (f.exists()) runCatching {
                 val j = JSONObject(f.readText())
                 seeded = j.optInt("seeded", 0) == 1
+                packVer = j.optInt("pack", 0)
                 val a = j.optJSONArray("stickers") ?: JSONArray()
                 for (i in 0 until a.length()) {
                     val o = a.getJSONObject(i)
@@ -135,9 +142,36 @@ object StickerStore {
                     }
                 }
             }
+            if (packVer < PACK_VER) {
+                runCatching { seedPack(c, out) }
+                packVer = PACK_VER
+            }
             _list.value = out
             ready = true
             writeLocked(c, true)
+        }
+    }
+
+    /** Кладёт в библиотеку встроенный набор из assets/stickers/pack (pack.json). Уже удалённые пользователем стикеры не возвращаются: набор добавляется один раз на версию. */
+    private fun seedPack(c: Context, out: MutableList<Sticker>) {
+        val txt = c.assets.open("stickers/pack/pack.json").use { String(it.readBytes(), Charsets.UTF_8) }
+        val arr = JSONArray(txt)
+        val have = HashSet<String>().apply { out.forEach { add(it.id) } }
+        val now = System.currentTimeMillis()
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val fn = o.getString("file")
+            val id = "pack_" + fn.substringBeforeLast('.')
+            if (id in have) continue
+            runCatching {
+                val bytes = c.assets.open("stickers/pack/$fn").use { it.readBytes() }
+                val dst = "p_$fn"
+                File(dir(c), dst).writeBytes(bytes)
+                val tg = o.optJSONArray("tags") ?: JSONArray()
+                out.add(Sticker(id, o.optString("name", "Стикер"), dst, o.optString("cat", StickerCats.OTHER),
+                    normTags(List(tg.length()) { tg.getString(it) }), false, 0L, sha1(bytes), now + 1000 + i))
+                have.add(id)
+            }
         }
     }
 
@@ -148,7 +182,7 @@ object StickerStore {
                 .put("tags", JSONArray(s.tags)).put("fav", s.fav).put("usedAt", s.usedAt).put("hash", s.hash).put("addedAt", s.addedAt))
         }
         val tmp = File(dir(c), "library.json.tmp")
-        tmp.writeText(JSONObject().put("seeded", if (seeded) 1 else 0).put("stickers", a).toString())
+        tmp.writeText(JSONObject().put("seeded", if (seeded) 1 else 0).put("pack", packVer).put("stickers", a).toString())
         val dst = lib(c)
         if (!tmp.renameTo(dst)) { dst.writeText(tmp.readText()); tmp.delete() }
     }
