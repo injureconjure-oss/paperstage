@@ -32,6 +32,7 @@ import app.paper.database.NoteEntity
 import app.paper.editor.BT
 import app.paper.media.AttachMeta
 import app.paper.media.RecorderState
+import app.paper.thoughts.NowPlaying
 import app.paper.thoughts.ThoughtNotes
 import app.paper.thoughts.ThoughtOps
 import kotlinx.coroutines.CoroutineScope
@@ -339,6 +340,15 @@ class CaptureService : Service() {
                     searchText = metas.joinToString("\n") { it.name },
                     hasVideo = metas.any { it.kind == BT.VIDEO }, hasAudio = metas.any { it.kind == BT.AUDIO },
                     createdAt = now, updatedAt = now), list)
+                // клип с названием трека (или записанный, пока играет трек) виден и в «Мыслях», а не только в «Заметках»
+                runCatching {
+                    val np = if (ttl.isBlank() && !wasVideo) NowPlaying.current(app)?.takeIf { it.playing } else null
+                    val srcTitle = ttl.ifBlank { np?.display.orEmpty() }
+                    if (srcTitle.isNotBlank()) {
+                        val tsid = if (np != null) ThoughtOps.sourceFor(app, np) else ThoughtOps.sourceForTitle(app, srcTitle)
+                        ThoughtOps.addToSource(app, tsid, "", null, "Запись", null, target)
+                    }
+                }
             } else if (OpenEditor.noteId == target) {
                 // заметка открыта в редакторе: он сам вставит клипы, как вставляет записи диктофона
                 RecorderState.pending.value = RecorderState.pending.value + metas

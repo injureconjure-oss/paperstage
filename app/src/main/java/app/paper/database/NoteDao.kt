@@ -44,6 +44,8 @@ interface NoteDao {
 @Dao
 interface BlockDao {
     @Query("SELECT * FROM blocks WHERE noteId = :id ORDER BY position") suspend fun forNote(id: String): List<BlockEntity>
+    /** Живой список блоков заметки: обновляется, когда в неё добавили аудио или видео. */
+    @Query("SELECT * FROM blocks WHERE noteId = :id ORDER BY position") fun observeFor(id: String): Flow<List<BlockEntity>>
     @Query("DELETE FROM blocks WHERE noteId = :id") suspend fun deleteFor(id: String)
     @Insert suspend fun insertAll(b: List<BlockEntity>)
     @Query("UPDATE blocks SET checked = 1 - checked WHERE id = :id") suspend fun toggle(id: String)

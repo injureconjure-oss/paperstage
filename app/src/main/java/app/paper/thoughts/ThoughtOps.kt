@@ -35,6 +35,16 @@ object ThoughtOps {
         return id
     }
 
+    /** Источник по названию: берём существующий или создаём песню с таким названием. */
+    suspend fun sourceForTitle(app: PaperApp, title: String): String {
+        val dao = app.db.thoughts()
+        dao.sourceByTitle(title)?.let { return it.id }
+        val now = System.currentTimeMillis()
+        val id = UUID.randomUUID().toString()
+        dao.upsertSource(SourceEntity(id, title, "SONG", now, now))
+        return id
+    }
+
     /** Секундомер источника из «Мыслей»: сколько на нём сейчас, или null, если он не запускался. */
     fun stopwatch(prefs: SharedPreferences, id: String): Long? {
         val off = prefs.getLong("sw_${id}_off", 0L)

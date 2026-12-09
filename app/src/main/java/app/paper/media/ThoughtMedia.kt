@@ -22,7 +22,10 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import app.paper.PaperApp
 import app.paper.editor.BT
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import java.io.File
 
 /**
@@ -32,15 +35,18 @@ import java.io.File
 @Composable
 fun ThoughtMediaClips(noteId: String, color: Color) {
     val ctx = LocalContext.current
-    val clips by produceState<List<Pair<AttachMeta, String>>>(emptyList(), noteId) {
+    // Следим за блоками заметки: клип, записанный уже после появления стикера, сразу появляется в «Мыслях».
+    val clips by remember(noteId) {
         val app = ctx.applicationContext as PaperApp
-        value = runCatching {
-            app.db.blocks().forNote(noteId)
-                .filter { (it.type == BT.AUDIO || it.type == BT.VIDEO) && it.attachmentId != null }
-                .mapNotNull { b -> AttachmentStore.readMeta(ctx, noteId, b.attachmentId!!)?.let { it to b.type } }
-                .filter { AttachmentStore.file(ctx, it.first).exists() }
-        }.getOrDefault(emptyList())
-    }
+        app.db.blocks().observeFor(noteId).map { blocks ->
+            runCatching {
+                blocks
+                    .filter { (it.type == BT.AUDIO || it.type == BT.VIDEO) && it.attachmentId != null }
+                    .mapNotNull { b -> metaOf(app, ctx, noteId, b.attachmentId!!)?.let { it to b.type } }
+                    .filter { AttachmentStore.file(ctx, it.first).exists() }
+            }.getOrDefault(emptyList())
+        }.flowOn(Dispatchers.IO)
+    }.collectAsState(emptyList())
     if (clips.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         clips.forEach { (m, type) ->
@@ -54,6 +60,14 @@ fun ThoughtMediaClips(noteId: String, color: Color) {
             }
         }
     }
+}
+
+/** Описание вложения: сначала файл .meta рядом с клипом, а если его нет (старые заметки), запись из базы. */
+private suspend fun metaOf(app: PaperApp, ctx: android.content.Context, noteId: String, attId: String): AttachMeta? {
+    AttachmentStore.readMeta(ctx, noteId, attId)?.let { return it }
+    val a = app.db.attachments().get(attId) ?: return null
+    val fileName = a.relativePath.substringAfterLast('/')
+    return AttachMeta(a.id, noteId, a.kind, a.displayName, a.mime, fileName, a.thumbPath?.substringAfterLast('/'), a.sizeBytes, a.durationMs ?: 0L)
 }
 
 @Composable
