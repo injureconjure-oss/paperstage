@@ -11,13 +11,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip into repo root
+      - name: Unzip over the repo (files are replaced, nothing else is deleted)
         run: |
           test -f upload.zip
-          # убираем старые исходники, чтобы не было дублей классов
-          rm -rf app gradle build.gradle.kts settings.gradle.kts gradle.properties
           unzip -o -q upload.zip
           rm upload.zip
+          # необязательно: DELETE.txt в архиве = список путей, которые надо удалить (по одному в строке)
+          if [ -f DELETE.txt ]; then
+            while IFS= read -r p; do
+              case "$p" in ""|/*|*..*) continue;; esac
+              rm -rf -- "$p"
+            done < DELETE.txt
+            rm DELETE.txt
+          fi
+          # защита: без файлов Gradle сборка бессмысленна, не коммитим сломанное состояние
+          test -f settings.gradle.kts && test -f build.gradle.kts && test -f app/build.gradle.kts || { echo "::error::После распаковки нет файлов Gradle"; exit 1; }
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
