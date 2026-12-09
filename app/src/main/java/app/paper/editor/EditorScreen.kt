@@ -57,6 +57,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.paper.backgrounds.*
+import app.paper.capture.CaptureActivity
 import app.paper.draw.DrawingStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -108,7 +109,8 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
         recordVideo = { safe { val f = tmp("mp4"); camFile = f; recVid.launch(FileProvider.getUriForFile(ctx, "app.paper.files", f)) } },
         mic = { recorder = true },
         attach = { safe { pickDocs.launch(arrayOf("*/*")) } },
-        pickAudio = { safe { pickAudio.launch(arrayOf("audio/*", "application/ogg", "application/x-flac")) } }
+        pickAudio = { safe { pickAudio.launch(arrayOf("audio/*", "application/ogg", "application/x-flac")) } },
+        capture = { safe { vm.flush(); ctx.startActivity(CaptureActivity.createIntent(ctx, vm.noteId)) } }
     )
     val pending by RecorderState.pending.collectAsState()
     LaunchedEffect(pending, st.loaded) {
@@ -397,7 +399,7 @@ private fun SmallBtn(icon: ImageVector, onClick: () -> Unit) {
     }
 }
 
-class MediaActions(val pickImage: () -> Unit, val camera: () -> Unit, val pickVideo: () -> Unit, val recordVideo: () -> Unit, val mic: () -> Unit, val attach: () -> Unit, val pickAudio: () -> Unit)
+class MediaActions(val pickImage: () -> Unit, val camera: () -> Unit, val pickVideo: () -> Unit, val recordVideo: () -> Unit, val mic: () -> Unit, val attach: () -> Unit, val pickAudio: () -> Unit, val capture: () -> Unit = {})
 
 @Composable
 private fun Toolbar(vm: EditorViewModel, st: EditorState, color: Color, media: MediaActions, onDraw: () -> Unit, onLink: () -> Unit) {
@@ -426,6 +428,7 @@ private fun Toolbar(vm: EditorViewModel, st: EditorState, color: Color, media: M
             TB(Icons.Outlined.Videocam, "Снять видео") { media.recordVideo() }
             TB(Icons.Outlined.Mic, "Диктофон") { media.mic() }
             TB(Icons.Outlined.LibraryMusic, "Аудиофайл (mp3, flac…)") { media.pickAudio() }
+            TB(Icons.Outlined.ScreenShare, "Записать звук или экран телефона") { media.capture() }
             TB(Icons.Outlined.AttachFile, "Вложение") { media.attach() }
             TB(Icons.Outlined.ArrowUpward, "Блок вверх") { vm.move(null, -1) }
             TB(Icons.Outlined.ArrowDownward, "Блок вниз") { vm.move(null, 1) }

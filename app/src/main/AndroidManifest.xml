@@ -3,6 +3,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -111,6 +112,13 @@
             </intent-filter>
         </receiver>
         <service android:name=".media.RecorderService" android:exported="false" android:foregroundServiceType="microphone" />
+        <service android:name=".capture.CaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
+        <activity android:name=".capture.CaptureActivity" android:exported="false" android:theme="@style/Theme.Paper.Transparent"
+            android:excludeFromRecents="true" android:taskAffinity="" />
+        <service android:name=".capture.CaptureTileService" android:exported="true" android:label="Захват" android:icon="@drawable/ic_tile_capture"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="app.paper.files"
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
