@@ -66,4 +66,24 @@ object NoteStyleJson {
                 it.optString("innerFit", "fit"), it.optDouble("innerAlpha", 1.0).toFloat().coerceIn(0.1f, 1f))
         }
     } catch (e: Exception) { NoteStyle() }
+
+    /** Список наклеек отдельно от стиля заметки (стикеры на странице «Заметки»). */
+    fun encodeStickers(list: List<PlacedSticker>): String {
+        val st = JSONArray()
+        list.forEach { p ->
+            st.put(JSONObject().put("id", p.id).put("sid", p.stickerId).put("x", p.x.toDouble()).put("y", p.y.toDouble())
+                .put("size", p.size.toDouble()).put("rot", p.rot.toDouble()))
+        }
+        return st.toString()
+    }
+    fun decodeStickers(j: String?): List<PlacedSticker> = try {
+        val arr = JSONArray(j ?: "[]")
+        val out = ArrayList<PlacedSticker>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            out.add(PlacedSticker(o.optString("id"), o.optString("sid"), o.optDouble("x", 0.5).toFloat(), o.optDouble("y", 200.0).toFloat(),
+                o.optDouble("size", 110.0).toFloat(), o.optDouble("rot", 0.0).toFloat()))
+        }
+        out
+    } catch (e: Exception) { emptyList() }
 }

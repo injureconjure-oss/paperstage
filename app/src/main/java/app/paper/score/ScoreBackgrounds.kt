@@ -16,7 +16,7 @@ object ScoreBackgrounds {
     const val DEFAULT = "score_scribble"
 
     val all = listOf(
-        PaperBackground("score_scribble", "Личная партитура", Collection.SCORE, R.drawable.bg_score_scribble, true, true),
+        PaperBackground("score_scribble", "Партитура", Collection.SCORE, R.drawable.bg_score_scribble, true, true),
         PaperBackground("score_bach", "Рукопись Баха", Collection.SCORE, R.drawable.bg_score_bach, false, true),
         PaperBackground("score_bach_inv", "Рукопись Баха · негатив", Collection.SCORE, R.drawable.bg_score_bach_inv, true, true),
         PaperBackground("score_cloud", "Облако точек", Collection.SCORE, R.drawable.bg_score_cloud, true, true),

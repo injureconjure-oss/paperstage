@@ -12,7 +12,7 @@ import java.util.UUID
 
 enum class Layout { LIST, GRID }
 enum class Density { COMPACT, COMFORTABLE }
-enum class Filter(val title: String) { ALL("Все"), SCORE("Личная партитура"), PINNED("Закреплённые"), FAVORITES("Избранные"), TODAY("Сегодня"), WEEK("Неделя"),
+enum class Filter(val title: String) { ALL("Все"), SCORE("Партитура"), PINNED("Закреплённые"), FAVORITES("Избранные"), TODAY("Сегодня"), WEEK("Неделя"),
     PHOTOS("Фото"), VIDEO("Видео"), AUDIO("Аудио"), CHECKLISTS("Чек-листы"), UNFINISHED("Незавершённые") }
 
 data class HomeState(

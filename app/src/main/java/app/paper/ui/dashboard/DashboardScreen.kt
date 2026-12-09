@@ -23,6 +23,7 @@ import app.paper.backgrounds.Contrast
 import app.paper.core.theme.LocalCardRadius
 import app.paper.database.NoteEntity
 import app.paper.ui.common.BgImage
+import app.paper.ui.common.PanelSurface
 import app.paper.ui.common.rememberBg
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -40,8 +41,7 @@ fun DashboardScreen(onOpen: (String) -> Unit, onAction: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                Text("Sofi", style = MaterialTheme.typography.headlineLarge)
-                Text(DateFormat.getDateInstance(DateFormat.FULL).format(Date()), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(DateFormat.getDateInstance(DateFormat.FULL).format(Date()), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
@@ -87,10 +87,11 @@ private fun Section(t: String) = Text(t, style = MaterialTheme.typography.titleM
 
 @Composable
 private fun Quick(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(LocalCardRadius.current.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-        .clickable(onClick = onClick).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, label, tint = MaterialTheme.colorScheme.primary)
-        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    PanelSurface(modifier, RoundedCornerShape(LocalCardRadius.current.dp)) {
+        Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, label, tint = MaterialTheme.colorScheme.primary)
+            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
     }
 }
 

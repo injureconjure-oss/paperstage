@@ -271,6 +271,12 @@ class EditorViewModel(
     fun updateSticker(id: String, f: (PlacedSticker) -> PlacedSticker) =
         setStyle { s -> s.copy(stickers = s.stickers.map { if (it.id == id) f(it) else it }) }
     fun removeSticker(id: String) = setStyle { s -> s.copy(stickers = s.stickers.filter { it.id != id }) }
+    fun duplicateSticker(id: String): String? {
+        val src = _s.value.style.stickers.firstOrNull { it.id == id } ?: return null
+        val nid = newId()
+        setStyle { it.copy(stickers = it.stickers + src.copy(id = nid, x = (src.x + 0.06f).coerceIn(0f, 1f), y = src.y + 24f)) }
+        return nid
+    }
     fun clearStickers() = setStyle { it.copy(stickers = emptyList()) }
     fun setFrame(stickerId: String?) = setStyle { it.copy(frame = stickerId) }
     fun setInnerBg(stickerId: String?) = setStyle { it.copy(innerBg = stickerId) }

@@ -102,6 +102,7 @@ fun AppearanceScreen(current: ThemeSettings, onApply: (ThemeSettings) -> Unit, e
                 }
             }
         }
+        uiSettingsItems()
         item {
             TextButton(onClick = { upd(ThemeSettings()) }) { Text("Сбросить к стандартной теме") }
             Text("Фон каждой заметки меняется отдельно: значок палитры внутри заметки.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

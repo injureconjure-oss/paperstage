@@ -238,7 +238,8 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
                     item { Spacer(Modifier.height(160.dp)) }
                 }
                 if (ns.stickers.isNotEmpty()) StickerLayer(ns.stickers, { scrollPxState.value }, selectedSticker, { selectedSticker = it },
-                    { id, f -> vm.updateSticker(id, f) }, { id -> vm.removeSticker(id); selectedSticker = null }, Modifier.matchParentSize())
+                    { id, f -> vm.updateSticker(id, f) }, { id -> vm.removeSticker(id); selectedSticker = null }, Modifier.matchParentSize(),
+                    onDuplicate = { id -> vm.duplicateSticker(id)?.let { selectedSticker = it } })
                 }
             }
             Toolbar(vm, st, textColor, media, onDraw = { onDraw("") }, onLink = { linkDialog = true })

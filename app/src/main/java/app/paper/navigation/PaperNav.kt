@@ -30,6 +30,7 @@ import app.paper.ui.thoughts.ThoughtsScreen
 import kotlinx.coroutines.launch
 import app.paper.ui.common.rememberBg
 import app.paper.ui.common.BgImage
+import app.paper.ui.common.PanelFill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.Color
@@ -53,7 +54,8 @@ fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSetti
     var drawTarget by rememberSaveable { mutableStateOf<String?>(null) } // "" = new drawing, otherwise attachment id
     var startAction by rememberSaveable { mutableStateOf<String?>(null) }
     var openGen by rememberSaveable { mutableIntStateOf(0) } // a fresh editor per opening, so widget changes are never overwritten
-    var tabSaved by rememberSaveable { mutableStateOf(Tab.DASH) }
+    var tabSaved by rememberSaveable { mutableStateOf(if (app.ui.startPage == "notes") Tab.NOTES else Tab.DASH) }
+    var startHandled by rememberSaveable { mutableStateOf(false) }
     val thoughtsOn by app.thoughtsOn.collectAsState()
     val tab = if (tabSaved == Tab.THOUGHTS && !thoughtsOn) Tab.DASH else tabSaved
 
@@ -75,6 +77,14 @@ fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSetti
             "OPEN" -> r.noteId?.let { openNote(it) }
             "NEW", "AUDIO", "REC", "PHOTO", "CHECKLIST" -> { val id = app.notes.create(); startAction = r.action; openNote(id) }
             else -> { closeNote(); tabSaved = Tab.DASH }
+        }
+    }
+
+    // стартовый экран «Новая заметка»: только при холодном запуске, не поверх восстановленной заметки и не при запросе от виджета
+    LaunchedEffect(Unit) {
+        if (!startHandled) {
+            startHandled = true
+            if (app.ui.startPage == "new" && editing == null && app.launch.value == null) { val id = app.notes.create(); openNote(id) }
         }
     }
 
@@ -105,12 +115,15 @@ fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSetti
               Scaffold(
                 containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground,
                 bottomBar = {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant, tonalElevation = 0.dp) {
+                    Box {
+                    PanelFill(Modifier.matchParentSize())
+                    NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
                         Tab.values().filter { it != Tab.THOUGHTS || thoughtsOn }.forEach { t ->
                             NavigationBarItem(selected = tab == t, onClick = { tabSaved = t },
                                 icon = { Icon(when (t) { Tab.DASH -> Icons.Outlined.Dashboard; Tab.NOTES -> Icons.Outlined.StickyNote2; Tab.THOUGHTS -> Icons.Outlined.Lightbulb; Tab.CAL -> Icons.Outlined.CalendarMonth; Tab.MEDIA -> Icons.Outlined.PermMedia; Tab.MORE -> Icons.Outlined.MoreHoriz }, t.label) },
                                 label = { Text(t.label) })
                         }
+                    }
                     }
                 }
             ) { pad ->

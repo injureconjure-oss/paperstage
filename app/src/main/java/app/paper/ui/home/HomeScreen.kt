@@ -39,6 +39,18 @@ import app.paper.templates.TrackMarkersSheet
 import androidx.compose.ui.platform.LocalContext
 import app.paper.PaperApp
 import app.paper.score.ScoreSettings
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import app.paper.stickers.StickerPickerSheet
+import app.paper.stickers.StickerLayer
+import app.paper.stickers.StickerStore
+import app.paper.ui.common.UiPrefs
+import kotlin.math.roundToInt
 import java.text.DateFormat
 import java.util.Date
 
@@ -52,10 +64,19 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit, onTemplate: (Templat
     var showTemplates by remember { mutableStateOf(false) }
     var markerTpl by remember { mutableStateOf<Template?>(null) }
     val haptic = LocalHapticFeedback.current
-    Box(Modifier.fillMaxSize()) {
+    val ui = (LocalContext.current.applicationContext as PaperApp).ui
+    var collage by remember { mutableStateOf(false) }
+    var pickSticker by remember { mutableStateOf(false) }
+    var selSticker by remember { mutableStateOf<String?>(null) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val boxW = maxWidth
+        val boxH = maxHeight
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Sofi", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = { collage = !collage; selSticker = null }) {
+                    Icon(Icons.Outlined.EmojiEmotions, "Стикеры на странице", tint = if (collage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                }
                 IconButton(onClick = { showTemplates = true }) { Icon(Icons.Outlined.LibraryAdd, "Шаблоны") }
                 IconButton(onClick = { showFolders = true }) { Icon(Icons.Outlined.Folder, "Папки") }
                 IconButton(onClick = vm::toggleDecorations) {
@@ -102,18 +123,88 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit, onTemplate: (Templat
         if (showFolders) FolderSheet(vm, folders, s.folderId) { showFolders = false }
         if (showTemplates) TemplatesSheet(onPick = { showTemplates = false; if (it.key == "fl_track") markerTpl = it else if (it.key == "score") onScore() else onTemplate(it) }, onDismiss = { showTemplates = false })
         markerTpl?.let { b -> TrackMarkersSheet(b, onDone = { markerTpl = null; onTemplate(it) }, onDismiss = { markerTpl = null }) }
-        Column(Modifier.align(Alignment.BottomEnd).padding(20.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ScoreFab(onClick = { onScore(); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) })
-            ExtendedFloatingActionButton(
-                onClick = { vm.newNote(onOpen); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
-                icon = { Icon(Icons.Outlined.Edit, null) }, text = { Text("Новая") },
-                containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary
-            )
+        // стикеры-коллаж поверх заметок; в обычном режиме не ловят нажатия, в режиме коллажа двигаются
+        if (ui.homeStickersOn || collage) {
+            StickerLayer(ui.homeStickers, { 0f }, selSticker, { selSticker = it },
+                { id, f -> ui.editHomeStickers { l -> l.map { if (it.id == id) f(it) else it } } },
+                { id -> ui.editHomeStickers { l -> l.filter { it.id != id } }; selSticker = null },
+                Modifier.fillMaxSize(), interactive = collage,
+                onDuplicate = { id ->
+                    ui.homeStickers.firstOrNull { it.id == id }?.let { src ->
+                        val nid = java.util.UUID.randomUUID().toString()
+                        ui.editHomeStickers { l -> l + src.copy(id = nid, x = (src.x + 0.06f).coerceIn(0f, 1f), y = src.y + 24f) }
+                        selSticker = nid
+                    }
+                })
+        }
+        if (collage) {
+            Surface(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = .96f), shadowElevation = 6.dp) {
+                Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { pickSticker = true }) { Icon(Icons.Outlined.AddReaction, null); Spacer(Modifier.width(6.dp)); Text("Стикер") }
+                    if (ui.homeStickers.isNotEmpty()) TextButton(onClick = { ui.editHomeStickers { emptyList() }; selSticker = null }) { Text("Убрать все") }
+                    TextButton(onClick = { collage = false; selSticker = null }) { Text("Готово") }
+                }
+            }
+        }
+        if (pickSticker) StickerPickerSheet(onPick = { st ->
+            StickerStore.markUsed(st.id)
+            selSticker = ui.addHomeSticker(st.id, 220f)
+            pickSticker = false
+        }, onDismiss = { pickSticker = false })
+        // две кнопки: «Партитура» слева, «Новая» справа; долгое нажатие и перетаскивание переносит, место запоминается
+        if (!collage) {
+            MovableFab(ui, "score", true, boxW, boxH, Modifier.align(Alignment.BottomStart)) {
+                ScoreFab(onClick = { onScore(); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) })
+            }
+            MovableFab(ui, "new", false, boxW, boxH, Modifier.align(Alignment.BottomEnd)) {
+                ExtendedFloatingActionButton(
+                    onClick = { vm.newNote(onOpen); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+                    icon = { Icon(Icons.Outlined.Edit, null) }, text = { Text("Новая") },
+                    containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            }
         }
     }
 }
 
-/** Маленькая карточка в углу: выглядит как заметка с фоном партитуры. Нажатие создаёт новую личную партитуру. */
+/** Обёртка для кнопки, которую можно переставить: долгое нажатие, потом тянуть. Положение хранится в настройках. */
+@Composable
+private fun MovableFab(ui: UiPrefs, key: String, atStart: Boolean, boxW: Dp, boxH: Dp, modifier: Modifier, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    var dx by remember(key, ui.fabVer) { mutableFloatStateOf(ui.fabPos(key).first) }
+    var dy by remember(key, ui.fabVer) { mutableFloatStateOf(ui.fabPos(key).second) }
+    val padPx = with(density) { 20.dp.toPx() }
+    val wPx = with(density) { boxW.toPx() }
+    val hPx = with(density) { boxH.toPx() }
+    // исходный угол: от него считается сдвиг
+    val baseX = if (atStart) padPx else wPx - size.width - padPx
+    val baseY = hPx - size.height - padPx
+    val minX = -baseX; val maxX = wPx - size.width - baseX
+    val topInset = WindowInsets.statusBars.getTop(density).toFloat()
+    val minY = -baseY + topInset; val maxY = hPx - size.height - baseY
+    val ox = if (size.width > 0) dx.coerceIn(minOf(minX, maxX), maxOf(minX, maxX)) else dx
+    val oy = if (size.height > 0) dy.coerceIn(minOf(minY, maxY), maxOf(minY, maxY)) else dy
+    Box(
+        modifier.padding(20.dp).offset { IntOffset(ox.roundToInt(), oy.roundToInt()) }.onSizeChanged { size = it }
+            .pointerInput(key, ui.fabVer, wPx, hPx, size) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                    onDragEnd = { ui.setFabPos(key, dx, dy) },
+                    onDragCancel = { ui.setFabPos(key, dx, dy) },
+                    onDrag = { change, drag ->
+                        change.consume()
+                        dx = (dx + drag.x).coerceIn(minOf(minX, maxX), maxOf(minX, maxX))
+                        dy = (dy + drag.y).coerceIn(minOf(minY, maxY), maxOf(minY, maxY))
+                    }
+                )
+            }
+    ) { content() }
+}
+
+/** Маленькая карточка в углу: выглядит как заметка с фоном партитуры. Нажатие создаёт новую партитуру. */
 @Composable
 private fun ScoreFab(onClick: () -> Unit) {
     val app = LocalContext.current.applicationContext as PaperApp
@@ -128,7 +219,7 @@ private fun ScoreFab(onClick: () -> Unit) {
         if (bg != null && bg.isDark) Box(Modifier.matchParentSize().background(Color(0x59000000)))
         Row(Modifier.align(Alignment.Center).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Outlined.MusicNote, null, tint = text, modifier = Modifier.size(22.dp))
-            Text("Личная партитура", style = MaterialTheme.typography.titleMedium, color = text, maxLines = 2)
+            Text("Партитура", style = MaterialTheme.typography.titleMedium, color = text, maxLines = 2)
         }
     }
 }
@@ -148,34 +239,38 @@ private fun NoteCard(n: NoteEntity, s: HomeState, onPin: () -> Unit, onTrash: ()
                else MaterialTheme.colorScheme.onSurface
     val pad = if (s.density == Density.COMPACT) 10.dp else 16.dp
     var menu by remember { mutableStateOf(false) }
+    val ui = (LocalContext.current.applicationContext as PaperApp).ui
+    val showTitle = ui.cardTitle; val showText = ui.cardText; val showDate = ui.cardDate
     Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(r)).background(if (LocalCardStyle.current == "OUTLINED") Color.Transparent else plain)
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(r)).background(if (LocalCardStyle.current == "OUTLINED") Color.Transparent else plain)
             .border(0.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(r))
             .combinedClickable(onClick = onOpen, onLongClick = { menu = true })
     ) {
         if (useTexture) BgImage(bg!!, Modifier.matchParentSize())
         Column(Modifier.padding(pad)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(n.title.ifBlank { "Без названия" }, style = MaterialTheme.typography.titleMedium, color = text,
+                if (showTitle) Text(n.title.ifBlank { "Без названия" }, style = MaterialTheme.typography.titleMedium, color = text,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                else Spacer(Modifier.weight(1f))
                 if (n.kind == "score") Icon(Icons.Outlined.MusicNote, null, tint = text, modifier = Modifier.padding(end = 6.dp).size(16.dp))
                 n.labelColor?.let { Box(Modifier.padding(end = 6.dp).size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(it))) }
                 if (n.locked) Icon(Icons.Outlined.Lock, null, tint = text, modifier = Modifier.size(16.dp))
                 if (n.favorite) Icon(Icons.Outlined.Star, null, tint = text, modifier = Modifier.size(16.dp))
                 if (n.pinned) Icon(Icons.Outlined.PushPin, null, tint = text, modifier = Modifier.size(16.dp))
             }
-            if (n.locked) {
+            if (showText && n.locked) {
                 Spacer(Modifier.height(4.dp))
                 Text("Заметка защищена", style = MaterialTheme.typography.bodyMedium, color = text.copy(alpha = .6f))
-            } else if (n.preview.isNotBlank()) {
+            } else if (showText && n.preview.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
                 Text(n.preview, style = MaterialTheme.typography.bodyMedium, color = text.copy(alpha = .8f),
                     maxLines = if (s.density == Density.COMPACT) 2 else 5, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(n.updatedAt)),
+                if (showDate) Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(n.updatedAt)),
                     style = MaterialTheme.typography.labelSmall, color = text.copy(alpha = .6f), modifier = Modifier.weight(1f))
+                else Spacer(Modifier.weight(1f))
                 if (n.hasImages) Icon(Icons.Outlined.Image, null, tint = text.copy(.6f), modifier = Modifier.size(14.dp))
                 if (n.hasVideo) Icon(Icons.Outlined.Videocam, null, tint = text.copy(.6f), modifier = Modifier.size(14.dp))
                 if (n.hasAudio) Icon(Icons.Outlined.Mic, null, tint = text.copy(.6f), modifier = Modifier.size(14.dp))
@@ -196,6 +291,8 @@ private fun FramedNoteCard(n: NoteEntity, s: HomeState, img: StickerImg, onPin: 
     val text = if (img.dark) Color(0xFFF2EEE6) else Color(0xFF211C16)
     val compact = s.density == Density.COMPACT
     var menu by remember { mutableStateOf(false) }
+    val ui = (LocalContext.current.applicationContext as PaperApp).ui
+    val showTitle = ui.frameTitle; val showText = ui.frameText; val showDate = ui.frameDate
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val h = minOf(maxWidth / img.aspect, if (compact) 170.dp else 230.dp)
         val w = h * img.aspect
@@ -203,17 +300,18 @@ private fun FramedNoteCard(n: NoteEntity, s: HomeState, img: StickerImg, onPin: 
             Image(img.bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             Column(Modifier.fillMaxSize().padding(horizontal = w * 0.15f, vertical = h * 0.17f).clipToBounds()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(n.title.ifBlank { "Без названия" }, style = MaterialTheme.typography.titleSmall, color = text,
+                    if (showTitle) Text(n.title.ifBlank { "Без названия" }, style = MaterialTheme.typography.titleSmall, color = text,
                         maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    else Spacer(Modifier.weight(1f))
                     if (n.locked) Icon(Icons.Outlined.Lock, null, tint = text, modifier = Modifier.size(14.dp))
                     if (n.favorite) Icon(Icons.Outlined.Star, null, tint = text, modifier = Modifier.size(14.dp))
                     if (n.pinned) Icon(Icons.Outlined.PushPin, null, tint = text, modifier = Modifier.size(14.dp))
                 }
-                if (n.locked) Text("Заметка защищена", style = MaterialTheme.typography.bodySmall, color = text.copy(alpha = .6f))
-                else if (n.preview.isNotBlank()) Text(n.preview, style = MaterialTheme.typography.bodySmall, color = text.copy(alpha = .85f),
+                if (showText && n.locked) Text("Заметка защищена", style = MaterialTheme.typography.bodySmall, color = text.copy(alpha = .6f))
+                else if (showText && n.preview.isNotBlank()) Text(n.preview, style = MaterialTheme.typography.bodySmall, color = text.copy(alpha = .85f),
                     maxLines = if (compact) 1 else 3, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.weight(1f, fill = true))
-                Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(n.updatedAt)), style = MaterialTheme.typography.labelSmall, color = text.copy(alpha = .6f))
+                if (showDate) Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(n.updatedAt)), style = MaterialTheme.typography.labelSmall, color = text.copy(alpha = .6f))
             }
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem(text = { Text(if (n.pinned) "Открепить" else "Закрепить") }, onClick = { menu = false; onPin() })

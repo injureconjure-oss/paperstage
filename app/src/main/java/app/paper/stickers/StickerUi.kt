@@ -239,23 +239,25 @@ private fun StickerEditDialog(s: Sticker, onDismiss: () -> Unit) {
 @Composable
 fun StickerLayer(
     stickers: List<PlacedSticker>, scrollPx: () -> Float, selectedId: String?, onSelect: (String?) -> Unit,
-    onChange: (String, (PlacedSticker) -> PlacedSticker) -> Unit, onDelete: (String) -> Unit, modifier: Modifier = Modifier
+    onChange: (String, (PlacedSticker) -> PlacedSticker) -> Unit, onDelete: (String) -> Unit, modifier: Modifier = Modifier,
+    interactive: Boolean = true, onDuplicate: ((String) -> Unit)? = null
 ) {
     BoxWithConstraints(modifier.clipToBounds()) {
         val density = LocalDensity.current.density
         val wPx = constraints.maxWidth.toFloat()
         stickers.forEach { p ->
-            key(p.id) { PlacedStickerView(p, wPx, density, scrollPx, p.id == selectedId, onSelect, onChange) }
+            key(p.id) { PlacedStickerView(p, wPx, density, scrollPx, interactive && p.id == selectedId, interactive, onSelect, onChange) }
         }
-        val sel = stickers.firstOrNull { it.id == selectedId }
+        val sel = if (interactive) stickers.firstOrNull { it.id == selectedId } else null
         if (sel != null) {
             Surface(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp), shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = .96f), shadowElevation = 6.dp) {
                 Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { onChange(sel.id) { it.copy(size = (it.size / 1.15f).coerceIn(30f, 480f)) } }) { Icon(Icons.Outlined.ZoomOut, "Меньше") }
-                    IconButton(onClick = { onChange(sel.id) { it.copy(size = (it.size * 1.15f).coerceIn(30f, 480f)) } }) { Icon(Icons.Outlined.ZoomIn, "Больше") }
+                    IconButton(onClick = { onChange(sel.id) { it.copy(size = (it.size / 1.15f).coerceIn(30f, 900f)) } }) { Icon(Icons.Outlined.ZoomOut, "Меньше") }
+                    IconButton(onClick = { onChange(sel.id) { it.copy(size = (it.size * 1.15f).coerceIn(30f, 900f)) } }) { Icon(Icons.Outlined.ZoomIn, "Больше") }
                     IconButton(onClick = { onChange(sel.id) { it.copy(rot = it.rot - 15f) } }) { Icon(Icons.Outlined.RotateLeft, "Повернуть влево") }
                     IconButton(onClick = { onChange(sel.id) { it.copy(rot = it.rot + 15f) } }) { Icon(Icons.Outlined.RotateRight, "Повернуть вправо") }
+                    if (onDuplicate != null) IconButton(onClick = { onDuplicate(sel.id) }) { Icon(Icons.Outlined.ContentCopy, "Копия") }
                     IconButton(onClick = { onDelete(sel.id) }) { Icon(Icons.Outlined.Delete, "Убрать наклейку", tint = MaterialTheme.colorScheme.error) }
                     IconButton(onClick = { onSelect(null) }) { Icon(Icons.Outlined.Check, "Готово") }
                 }
@@ -266,7 +268,7 @@ fun StickerLayer(
 
 @Composable
 private fun PlacedStickerView(
-    p: PlacedSticker, wPx: Float, density: Float, scrollPx: () -> Float, selected: Boolean,
+    p: PlacedSticker, wPx: Float, density: Float, scrollPx: () -> Float, selected: Boolean, interactive: Boolean,
     onSelect: (String?) -> Unit, onChange: (String, (PlacedSticker) -> PlacedSticker) -> Unit
 ) {
     val img = rememberStickerImg(p.stickerId, 600) ?: return
@@ -280,17 +282,18 @@ private fun PlacedStickerView(
         Modifier
             .offset { IntOffset((p.x * wPx - wPxS / 2f).roundToInt(), (p.y * density - scrollPx() - hPxS / 2f).roundToInt()) }
             .size(wDp, hDp)
-            .pointerInput(Unit) { detectTapGestures(onTap = { onSelect(if (curSel) null else cur.id) }) }
-            .pointerInput(Unit) {
-                detectTransformGestures { _, pan, zoom, rot ->
-                    val id = cur.id
-                    if (!curSel) onSelect(id)
-                    onChange(id) { q ->
-                        q.copy(x = (q.x + pan.x / wPx).coerceIn(0f, 1f), y = q.y + pan.y / density,
-                            size = (q.size * zoom).coerceIn(30f, 480f), rot = q.rot + rot)
+            .then(if (!interactive) Modifier else Modifier
+                .pointerInput(Unit) { detectTapGestures(onTap = { onSelect(if (curSel) null else cur.id) }) }
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, pan, zoom, rot ->
+                        val id = cur.id
+                        if (!curSel) onSelect(id)
+                        onChange(id) { q ->
+                            q.copy(x = (q.x + pan.x / wPx).coerceIn(0f, 1f), y = q.y + pan.y / density,
+                                size = (q.size * zoom).coerceIn(30f, 900f), rot = q.rot + rot)
+                        }
                     }
-                }
-            }
+                })
     ) {
         Image(img.bmp, null, Modifier.fillMaxSize().graphicsLayer { rotationZ = cur.rot }, contentScale = ContentScale.Fit)
         if (selected) Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = cur.rot }
@@ -303,13 +306,21 @@ private fun PlacedStickerView(
 @Composable
 fun NoteStickerSheet(vm: EditorViewModel, st: EditorState, addY: Float, onAdded: (String) -> Unit, onDismiss: () -> Unit) {
     var mode by remember { mutableStateOf("main") }
+    val ctx = LocalContext.current
     val ns = st.style
     val list by StickerStore.stickers.collectAsState()
     if (mode != "main") {
         StickerPickerSheet(onPick = { s ->
             StickerStore.markUsed(s.id)
             when (mode) {
-                "add" -> { onAdded(vm.addSticker(s.id, addY)); onDismiss() }
+                "add" -> {
+                    // шторка остаётся открытой: можно набрать сколько угодно наклеек подряд
+                    val n = ns.stickers.size
+                    val id = vm.addSticker(s.id, addY + (n % 6) * 24f)
+                    vm.updateSticker(id) { it.copy(x = 0.3f + 0.4f * ((n % 5) / 4f)) }
+                    onAdded(id)
+                    Toast.makeText(ctx, "Наклеек в заметке: ${n + 1}. Выберите ещё или закройте окно.", Toast.LENGTH_SHORT).show()
+                }
                 "frame" -> { vm.setFrame(s.id); mode = "main" }
                 else -> { vm.setInnerBg(s.id); mode = "main" }
             }
@@ -323,7 +334,7 @@ fun NoteStickerSheet(vm: EditorViewModel, st: EditorState, addY: Float, onAdded:
                 Button(onClick = { mode = "add" }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.EmojiEmotions, null); Spacer(Modifier.width(8.dp)); Text("Добавить наклейку в заметку")
                 }
-                Text("Наклейку можно двигать, менять размер и поворачивать двумя пальцами или кнопками внизу.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Наклеек можно добавлять сколько угодно: окно выбора остаётся открытым. Двигайте, увеличивайте и поворачивайте двумя пальцами или кнопками внизу, лишнюю убирайте корзиной.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (ns.stickers.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Наклеек в заметке: ${ns.stickers.size}", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
