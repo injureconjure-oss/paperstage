@@ -85,7 +85,7 @@ object StickerStore {
     private val _list = MutableStateFlow<List<Sticker>>(emptyList())
     val stickers: StateFlow<List<Sticker>> = _list
     /** Версия встроенного набора стикеров (assets/stickers/pack). Поднимается, когда в набор добавляют новые. */
-    private const val PACK_VER = 2
+    private const val PACK_VER = 3
     @Volatile private var packVer = 0
     @Volatile private var ready = false
     @Volatile private var appCtx: Context? = null
