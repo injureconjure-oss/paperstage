@@ -51,6 +51,12 @@ import app.paper.stickers.StickerLayer
 import app.paper.stickers.StickerStore
 import app.paper.ui.common.UiPrefs
 import kotlin.math.roundToInt
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import java.text.DateFormat
 import java.util.Date
 
@@ -68,9 +74,40 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit, onTemplate: (Templat
     var collage by remember { mutableStateOf(false) }
     var pickSticker by remember { mutableStateOf(false) }
     var selSticker by remember { mutableStateOf<String?>(null) }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // сколько px прокручен список: считаем по тому, что список реально прокрутил (для стикеров, которые едут с заметками)
+    val dens = LocalDensity.current.density
+    var scrollAcc by remember { mutableFloatStateOf(0f) }
+    val scrollConn = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                scrollAcc = (scrollAcc - consumed.y).coerceAtLeast(0f); return Offset.Zero
+            }
+        }
+    }
+    val gridState = rememberLazyStaggeredGridState()
+    val listState = rememberLazyListState()
+    LaunchedEffect(s.layout) {
+        snapshotFlow { if (s.layout == Layout.GRID) gridState.canScrollBackward else listState.canScrollBackward }.collect { if (!it) scrollAcc = 0f }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().nestedScroll(scrollConn)) {
         val boxW = maxWidth
         val boxH = maxHeight
+        val scrolls = ui.homeStickersScroll
+        val stickerLayer: @Composable () -> Unit = {
+            StickerLayer(ui.homeStickers, { if (scrolls) scrollAcc else 0f }, selSticker, { selSticker = it },
+                { id, f -> ui.editHomeStickers { l -> l.map { if (it.id == id) f(it) else it } } },
+                { id -> ui.editHomeStickers { l -> l.filter { it.id != id } }; selSticker = null },
+                Modifier.fillMaxSize(), interactive = collage,
+                onDuplicate = { id ->
+                    ui.homeStickers.firstOrNull { it.id == id }?.let { src ->
+                        val nid = java.util.UUID.randomUUID().toString()
+                        ui.editHomeStickers { l -> l + src.copy(id = nid, x = (src.x + 0.06f).coerceIn(0f, 1f), y = src.y + 24f) }
+                        selSticker = nid
+                    }
+                })
+        }
+        // под карточками стикеры только в обычном режиме; в режиме коллажа они сверху, иначе их не потянуть
+        if (ui.homeStickersBehind && !collage && ui.homeStickersOn) stickerLayer()
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
@@ -111,11 +148,11 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit, onTemplate: (Templat
                 }
             } else if (s.layout == Layout.GRID) {
                 LazyVerticalStaggeredGrid(
-                    columns = StaggeredGridCells.Fixed(2), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                    state = gridState, columns = StaggeredGridCells.Fixed(2), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
                     verticalItemSpacing = 10.dp, horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) { items(s.notes, key = { it.id }) { n -> NoteCard(n, s, onPin = { vm.togglePin(n); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }, onTrash = { vm.trash(n) }, onOpen = { onOpen(n.id) }) } }
             } else {
-                LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(s.notes, key = { it.id }) { n -> NoteCard(n, s, onPin = { vm.togglePin(n); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }, onTrash = { vm.trash(n) }, onOpen = { onOpen(n.id) }) }
                 }
             }
@@ -124,19 +161,7 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit, onTemplate: (Templat
         if (showTemplates) TemplatesSheet(onPick = { showTemplates = false; if (it.key == "fl_track") markerTpl = it else if (it.key == "score") onScore() else onTemplate(it) }, onDismiss = { showTemplates = false })
         markerTpl?.let { b -> TrackMarkersSheet(b, onDone = { markerTpl = null; onTemplate(it) }, onDismiss = { markerTpl = null }) }
         // стикеры-коллаж поверх заметок; в обычном режиме не ловят нажатия, в режиме коллажа двигаются
-        if (ui.homeStickersOn || collage) {
-            StickerLayer(ui.homeStickers, { 0f }, selSticker, { selSticker = it },
-                { id, f -> ui.editHomeStickers { l -> l.map { if (it.id == id) f(it) else it } } },
-                { id -> ui.editHomeStickers { l -> l.filter { it.id != id } }; selSticker = null },
-                Modifier.fillMaxSize(), interactive = collage,
-                onDuplicate = { id ->
-                    ui.homeStickers.firstOrNull { it.id == id }?.let { src ->
-                        val nid = java.util.UUID.randomUUID().toString()
-                        ui.editHomeStickers { l -> l + src.copy(id = nid, x = (src.x + 0.06f).coerceIn(0f, 1f), y = src.y + 24f) }
-                        selSticker = nid
-                    }
-                })
-        }
+        if ((ui.homeStickersOn && !ui.homeStickersBehind) || collage) stickerLayer()
         if (collage) {
             Surface(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = .96f), shadowElevation = 6.dp) {
@@ -149,7 +174,7 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit, onTemplate: (Templat
         }
         if (pickSticker) StickerPickerSheet(onPick = { st ->
             StickerStore.markUsed(st.id)
-            selSticker = ui.addHomeSticker(st.id, 220f)
+            selSticker = ui.addHomeSticker(st.id, 220f + (if (scrolls) scrollAcc / dens else 0f))
             pickSticker = false
         }, onDismiss = { pickSticker = false })
         // две кнопки: «Партитура» слева, «Новая» справа; долгое нажатие и перетаскивание переносит, место запоминается

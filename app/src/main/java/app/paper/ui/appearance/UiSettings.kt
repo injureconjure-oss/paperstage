@@ -96,6 +96,8 @@ private fun UiSettingsBody() {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Страница «Заметки»", style = MaterialTheme.typography.titleMedium)
             SwitchRow("Показывать стикеры-коллаж", ui.homeStickersOn) { ui.setHomeStickersOn(it) }
+            SwitchRow("Стикеры прокручиваются вместе с заметками", ui.homeStickersScroll) { ui.setHomeStickersScroll(it) }
+            SwitchRow("Стикеры под карточками заметок", ui.homeStickersBehind) { ui.setHomeStickersBehind(it) }
             Text("Стикеры ставятся значком смайла в шапке страницы. Булавки и скрепки можно крепить прямо на карточки.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Кнопки «Партитура» и «Новая» переносятся: нажмите и удерживайте, затем тяните.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = { ui.resetFabs() }) { Text("Вернуть кнопки на место") }

@@ -43,6 +43,12 @@ class UiPrefs(private val p: SharedPreferences) {
     var homeStickers by mutableStateOf(NoteStyleJson.decodeStickers(p.getString("ui_home_stickers", null))); private set
     var homeStickersOn by mutableStateOf(p.getBoolean("ui_home_stickers_on", true)); private set
     fun setHomeStickersOn(v: Boolean) { homeStickersOn = v; p.edit().putBoolean("ui_home_stickers_on", v).apply() }
+    /** Стикеры двигаются вместе с заметками при прокрутке (по умолчанию выкл: стоят на экране). */
+    var homeStickersScroll by mutableStateOf(p.getBoolean("ui_home_stickers_scroll", false)); private set
+    fun setHomeStickersScroll(v: Boolean) { homeStickersScroll = v; p.edit().putBoolean("ui_home_stickers_scroll", v).apply() }
+    /** Стикеры лежат под карточками заметок (по умолчанию выкл: поверх). В режиме коллажа всегда сверху, чтобы их можно было двигать. */
+    var homeStickersBehind by mutableStateOf(p.getBoolean("ui_home_stickers_behind", false)); private set
+    fun setHomeStickersBehind(v: Boolean) { homeStickersBehind = v; p.edit().putBoolean("ui_home_stickers_behind", v).apply() }
     fun editHomeStickers(f: (List<PlacedSticker>) -> List<PlacedSticker>) {
         homeStickers = f(homeStickers)
         p.edit().putString("ui_home_stickers", NoteStyleJson.encodeStickers(homeStickers)).apply()
