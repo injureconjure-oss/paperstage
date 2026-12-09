@@ -39,12 +39,17 @@ import kotlinx.coroutines.runBlocking
  */
 class CaptureActivity : ComponentActivity() {
     companion object {
-        fun createIntent(ctx: Context, noteId: String?, title: String? = null): Intent =
+        /** sourceId и posMs: запись станет новой мыслью этого источника (песня, фильм) с таймкодом posMs, а клип откроется внутри её заметки. */
+        fun createIntent(ctx: Context, noteId: String?, title: String? = null, sourceId: String? = null, posMs: Long = -1L): Intent =
             Intent(ctx, CaptureActivity::class.java).putExtra("noteId", noteId.orEmpty()).putExtra("title", title.orEmpty())
+                .putExtra("srcId", sourceId.orEmpty()).putExtra("srcPos", posMs)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     private var video = false
+    private var mic = false
+    private var srcId = ""
+    private var srcPos = -1L
     private var noteId = ""
     private var title = ""
 
@@ -53,7 +58,8 @@ class CaptureActivity : ComponentActivity() {
         if (res.resultCode == Activity.RESULT_OK && data != null) {
             val i = Intent(this, CaptureService::class.java).setAction(CaptureService.START)
                 .putExtra("code", res.resultCode).putExtra("data", data)
-                .putExtra("video", video).putExtra("audio", true)
+                .putExtra("video", video).putExtra("audio", true).putExtra("mic", mic)
+                .putExtra("srcId", srcId).putExtra("srcPos", srcPos)
                 .putExtra("noteId", noteId).putExtra("title", title)
             try { ContextCompat.startForegroundService(this, i) }
             catch (e: Exception) { Toast.makeText(this, "Не удалось начать: ${e.message}", Toast.LENGTH_LONG).show() }
@@ -74,8 +80,9 @@ class CaptureActivity : ComponentActivity() {
         catch (e: Exception) { Toast.makeText(this, "Захват экрана недоступен: ${e.message}", Toast.LENGTH_LONG).show(); finish() }
     }
 
-    private fun begin(asVideo: Boolean) {
-        video = asVideo
+    private fun begin(mode: String) {
+        video = mode == "video"
+        mic = mode == "mic"
         // для звука телефона нужно разрешение RECORD_AUDIO, для уведомления с кнопкой «Стоп» — POST_NOTIFICATIONS
         if (hasAudioPermission()) askProjection()
         else permLauncher.launch(buildList {
@@ -89,6 +96,8 @@ class CaptureActivity : ComponentActivity() {
         val app = application as PaperApp
         noteId = intent.getStringExtra("noteId").orEmpty()
         title = intent.getStringExtra("title").orEmpty()
+        srcId = intent.getStringExtra("srcId").orEmpty()
+        srcPos = intent.getLongExtra("srcPos", -1L)
         val settings = runBlocking { app.themeRepo.flow.first() }
         setContent {
             PaperTheme(settings, applySystemBars = false) {
@@ -111,17 +120,18 @@ class CaptureActivity : ComponentActivity() {
                         text = {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(selected = mode == "audio", onClick = { mode = "audio" }, label = { Text("Звук телефона (Spotify, YouTube, плеер)") })
+                                FilterChip(selected = mode == "mic", onClick = { mode = "mic" }, label = { Text("Через микрофон (если Spotify или YouTube дают тишину)") })
                                 FilterChip(selected = mode == "video", onClick = { mode = "video" }, label = { Text("Видео экрана + звук отдельным файлом") })
                                 Text(
                                     "Включите нужное на телефоне, нажмите «Начать», вернитесь в плеер. Остановить запись можно в шторке уведомлений. " +
-                                        "Если приложение запрещает запись своего звука, получится тишина: Sofi предупредит.",
+                                        "Spotify и YouTube могут запрещать запись своего звука, тогда выберите «Через микрофон»: он записывает то, что звучит из динамика (без наушников).",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 CaptureState.error.value?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                                 if (Build.VERSION.SDK_INT < 29 && mode == "audio") Text("Запись звука других приложений работает на Android 10 и новее.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                             }
                         },
-                        confirmButton = { TextButton(enabled = Build.VERSION.SDK_INT >= 29 || mode == "video", onClick = { begin(mode == "video") }) { Text("Начать") } },
+                        confirmButton = { TextButton(enabled = Build.VERSION.SDK_INT >= 29 || mode == "video", onClick = { begin(mode) }) { Text("Начать") } },
                         dismissButton = { TextButton(onClick = { finish() }) { Text("Отмена") } }
                     )
                 }

@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -41,6 +42,8 @@ fun ScoreSettingsPage() {
     var customs by remember { mutableStateOf(ScoreSettings.customNames(ctx)) }
     val isCustom = cur.startsWith("scorefile:")
     val part = if (isCustom) ScoreSettings.partOf(cur) else 1
+    var dim by remember { mutableFloatStateOf(ScoreSettings.dim(app)) }
+    var panel by remember { mutableFloatStateOf(ScoreSettings.panel(app)) }
 
     fun choose(id: String) { cur = id; ScoreSettings.setBgId(app, id) }
 
@@ -61,8 +64,23 @@ fun ScoreSettingsPage() {
             val bg = rememberBg("score", cur)
             Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(r)).border(0.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(r))
                 .background(MaterialTheme.colorScheme.surfaceVariant)) {
-                if (bg != null) BgImage(bg, Modifier.matchParentSize())
+                if (bg != null) {
+                    BgImage(bg, Modifier.matchParentSize())
+                    if (dim > 0f) Box(Modifier.matchParentSize().background((if (bg.isDark) Color.Black else Color.White).copy(alpha = dim)))
+                    Box(
+                        Modifier.align(Alignment.Center).padding(20.dp).clip(RoundedCornerShape(16.dp))
+                            .background((if (bg.isDark) Color(0xFF101010) else Color(0xFFFAFAFA)).copy(alpha = panel)).padding(14.dp)
+                    ) { Text("Так будет читаться текст партитуры", color = if (bg.isDark) Color(0xFFF2EEE6) else Color(0xFF211C16)) }
+                }
             }
+        }
+        item {
+            Text("Читаемость текста на фоне", style = MaterialTheme.typography.titleMedium)
+            Text("Затемнение фона: ${(dim * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+            Slider(value = dim, onValueChange = { dim = it; ScoreSettings.setDim(app, it) }, valueRange = 0f..0.9f)
+            Text("Стекло под текстом: ${(panel * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+            Slider(value = panel, onValueChange = { panel = it; ScoreSettings.setPanel(app, it) }, valueRange = 0f..0.9f)
+            Text("Это получают новые партитуры. В готовой заметке то же самое регулируется кнопкой палитры.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         item { Text("Встроенные", style = MaterialTheme.typography.titleMedium) }
         item {

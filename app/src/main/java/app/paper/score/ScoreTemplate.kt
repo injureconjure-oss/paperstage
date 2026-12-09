@@ -24,8 +24,8 @@ object ScoreTemplate {
         val now = System.currentTimeMillis()
         val nid = UUID.randomUUID().toString()
         val day = SimpleDateFormat("d MMMM", Locale.forLanguageTag("ru")).format(Date(now))
-        val treble = StaffJson.encode(Staff(clef = "G"))
-        val bass = StaffJson.encode(Staff(clef = "F"))
+        val treble = StaffJson.encode(Staff(clef = "G", open = false))
+        val bass = StaffJson.encode(Staff(clef = "F", open = false))
         val src = listOf(
             T(BT.HEADING, "Идея"), T(BT.PARAGRAPH),
             T(BT.STAFF, treble),
@@ -42,7 +42,7 @@ object ScoreTemplate {
         val texts = blocks.filter { it.type in BT.TEXT && it.text.isNotBlank() }.map { it.text }
         val note = NoteEntity(
             id = nid, title = "Партитура · $day", preview = texts.take(5).joinToString("\n").take(280), searchText = texts.joinToString("\n"),
-            backgroundId = ScoreSettings.bgId(app), styleJson = NoteStyleJson.encode(NoteStyle(font = "mono", size = 16f)),
+            backgroundId = ScoreSettings.bgId(app), styleJson = NoteStyleJson.encode(NoteStyle(font = "mono", size = 16f, dim = ScoreSettings.dim(app), panel = ScoreSettings.panel(app))),
             hasChecklist = true, openTasks = 3, createdAt = now, updatedAt = now, kind = "score"
         )
         app.notes.save(note, blocks)

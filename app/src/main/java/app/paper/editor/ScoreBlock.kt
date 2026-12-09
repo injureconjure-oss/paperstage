@@ -4,6 +4,7 @@ import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.paper.core.theme.LocalCardRadius
 import org.json.JSONArray
 import org.json.JSONObject
@@ -47,12 +49,13 @@ import kotlin.math.roundToInt
 data class SNote(val x: Int, val p: Int, val d: Int = 4, val acc: Int = 0, val rest: Boolean = false)
 
 /** strokes: рукописные линии пера, плоский список x,y в долях ширины и высоты стана (0..1). */
-data class Staff(val clef: String = "G", val notes: List<SNote> = emptyList(), val strokes: List<List<Float>> = emptyList())
+/** open = false: блок свёрнут до значка ключа, нажатие на значок разворачивает стан. */
+data class Staff(val clef: String = "G", val notes: List<SNote> = emptyList(), val strokes: List<List<Float>> = emptyList(), val open: Boolean = true)
 
 /** Стан хранится в тексте блока (JSON), поэтому схема базы данных не менялась. */
 object StaffJson {
     fun encode(s: Staff): String {
-        val o = JSONObject().put("clef", s.clef)
+        val o = JSONObject().put("clef", s.clef).put("o", s.open)
         val n = JSONArray()
         s.notes.forEach { n.put(JSONArray().put(it.x).put(it.p).put(it.d).put(it.acc).put(if (it.rest) 1 else 0)) }
         o.put("n", n)
@@ -78,7 +81,7 @@ object StaffJson {
             val a = s.getJSONArray(i)
             List(a.length()) { j -> a.getDouble(j).toFloat() }
         }
-        Staff(o.optString("clef", "G"), notes, strokes)
+        Staff(o.optString("clef", "G"), notes, strokes, o.optBoolean("o", true))
     } catch (e: Exception) { Staff() }
 }
 
@@ -231,6 +234,25 @@ fun StaffBlock(b: EBlock, color: Color, vm: EditorViewModel) {
     val clefOk = remember { paint.hasGlyph(TREBLE_GLYPH) && paint.hasGlyph(BASS_GLYPH) }
     val shape = RoundedCornerShape(LocalCardRadius.current.dp)
 
+    // свёрнутый стан: только значок ключа слева, нажатие разворачивает
+    if (!staff.open) {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(shape)
+                .background(color.copy(alpha = .05f)).border(0.5.dp, color.copy(.28f), shape)
+                .clickable { upd(cur.copy(open = true)) }.padding(start = 8.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (clefOk) Text(if (staff.clef == "F") BASS_GLYPH else TREBLE_GLYPH, color = color, fontSize = 30.sp, modifier = Modifier.padding(horizontal = 6.dp))
+            else Icon(Icons.Outlined.MusicNote, "Развернуть стан", tint = color, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp).size(24.dp))
+            Text(
+                if (staff.notes.isEmpty() && staff.strokes.isEmpty()) "Нотный стан · нажмите на ключ" else "Нотный стан · нот: ${staff.notes.size}",
+                color = color.copy(.6f), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = { vm.removeBlock(b.id) }, Modifier.size(34.dp)) { Icon(Icons.Outlined.Close, "Удалить", tint = color.copy(.55f), modifier = Modifier.size(17.dp)) }
+        }
+        return
+    }
+
     Column(
         Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(shape)
             .background(color.copy(alpha = .05f)).border(0.5.dp, color.copy(.28f), shape)
@@ -239,6 +261,7 @@ fun StaffBlock(b: EBlock, color: Color, vm: EditorViewModel) {
             Text(if (staff.clef == "F") "Стан · басовый ключ" else "Стан · скрипичный ключ", color = color.copy(.6f), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
             IconButton(onClick = { vm.move(b.id, -1) }, Modifier.size(34.dp)) { Icon(Icons.Outlined.ArrowUpward, "Вверх", tint = color.copy(.55f), modifier = Modifier.size(17.dp)) }
             IconButton(onClick = { vm.move(b.id, 1) }, Modifier.size(34.dp)) { Icon(Icons.Outlined.ArrowDownward, "Вниз", tint = color.copy(.55f), modifier = Modifier.size(17.dp)) }
+            IconButton(onClick = { upd(cur.copy(open = false)) }, Modifier.size(34.dp)) { Icon(Icons.Outlined.ExpandLess, "Свернуть", tint = color.copy(.55f), modifier = Modifier.size(19.dp)) }
             IconButton(onClick = { editing = !editing }, Modifier.size(34.dp)) { Icon(if (editing) Icons.Outlined.Check else Icons.Outlined.Edit, if (editing) "Готово" else "Править", tint = color, modifier = Modifier.size(19.dp)) }
             IconButton(onClick = { vm.removeBlock(b.id) }, Modifier.size(34.dp)) { Icon(Icons.Outlined.Close, "Удалить", tint = color.copy(.55f), modifier = Modifier.size(17.dp)) }
         }

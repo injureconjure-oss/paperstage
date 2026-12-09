@@ -91,6 +91,17 @@ fun StyleSheet(vm: EditorViewModel, st: EditorState, onDismiss: () -> Unit) {
                     Switch(checked = ns.decor, onCheckedChange = { v -> vm.setStyle { it.copy(decor = v) } })
                 }
             }
+            if (ns.decor) {
+                item {
+                    Text("Затемнение фона: ${(ns.dim * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                    Slider(value = ns.dim, onValueChange = { v -> vm.setStyle { s -> s.copy(dim = v) } }, valueRange = 0f..0.9f)
+                }
+                item {
+                    Text("Стекло под текстом: ${(ns.panel * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                    Slider(value = ns.panel, onValueChange = { v -> vm.setStyle { s -> s.copy(panel = v) } }, valueRange = 0f..0.9f)
+                    Text("Если на фоне-фото текст плохо читается: поднимите затемнение или добавьте стекло.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             item {
                 Text("Фон", style = MaterialTheme.typography.labelSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

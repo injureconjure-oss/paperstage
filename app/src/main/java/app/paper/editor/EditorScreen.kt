@@ -58,6 +58,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.paper.backgrounds.*
 import app.paper.capture.CaptureActivity
+import app.paper.capture.OpenEditor
 import app.paper.draw.DrawingStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -112,6 +113,11 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
         pickAudio = { safe { pickAudio.launch(arrayOf("audio/*", "application/ogg", "application/x-flac")) } },
         capture = { safe { vm.flush(); ctx.startActivity(CaptureActivity.createIntent(ctx, vm.noteId)) } }
     )
+    // запись из «Захвата» сервис кладёт прямо в базу, если эта заметка не открыта в редакторе
+    DisposableEffect(vm.noteId) {
+        OpenEditor.noteId = vm.noteId
+        onDispose { if (OpenEditor.noteId == vm.noteId) OpenEditor.noteId = null }
+    }
     val pending by RecorderState.pending.collectAsState()
     LaunchedEffect(pending, st.loaded) {
         if (st.loaded) pending.filter { it.noteId == vm.noteId }.forEach { vm.insertAttachment(it); RecorderState.consume(it.id) }
@@ -156,6 +162,7 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
         if (bg != null) {
             BgImage(bg, Modifier.matchParentSize())
             if (bg.busy) Box(Modifier.matchParentSize().background(if (bg.isDark) Color(0x66000000) else Color(0x80FFFFFF)))
+            if (ns.dim > 0f) Box(Modifier.matchParentSize().background((if (bg.isDark) Color.Black else Color.White).copy(alpha = ns.dim)))
         }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -166,6 +173,9 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
                 }
                 if (rec.status != RecorderState.Status.IDLE && rec.noteId == vm.noteId)
                     TextButton(onClick = { recorder = true }) { Text("● ${fmtTime(rec.elapsedMs)}", color = Color(0xFFC0392B)) }
+                if (bg != null) IconButton(onClick = { vm.setStyle { s -> s.copy(dim = if (s.dim > 0f) 0f else 0.5f) } }) {
+                    Icon(Icons.Outlined.BrightnessMedium, "Затемнить фон", tint = if (ns.dim > 0f) MaterialTheme.colorScheme.primary else textColor)
+                }
                 IconButton(onClick = { options = true }) { Icon(Icons.Outlined.MoreVert, "Параметры", tint = textColor) }
                 IconButton(onClick = { sheet = true }) { Icon(Icons.Outlined.Palette, "Фон", tint = textColor) }
             }
@@ -178,7 +188,12 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
                     val fresh = st.title.isEmpty() && st.blocks.size == 1 && st.blocks[0].text.isEmpty() && st.focus == null
                     if (fresh && !askedTitle) { askedTitle = true; try { titleFocus.requestFocus() } catch (_: Exception) {} }
                 }
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
+                // «стекло»: полупрозрачная подложка под текстом, когда фон-картинка мешает читать
+                val glass = if (bg != null && ns.panel > 0f)
+                    Modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(20.dp))
+                        .background((if (bg.isDark) Color(0xFF101010) else Color(0xFFFAFAFA)).copy(alpha = ns.panel))
+                else Modifier
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().then(glass), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
                     item {
                         BasicTextField(
                             value = st.title, onValueChange = vm::setTitle,

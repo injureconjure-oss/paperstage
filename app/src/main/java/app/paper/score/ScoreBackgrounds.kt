@@ -36,6 +36,12 @@ object ScoreSettings {
     fun bgId(app: PaperApp): String = app.prefs.getString(KEY, ScoreBackgrounds.DEFAULT) ?: ScoreBackgrounds.DEFAULT
     fun setBgId(app: PaperApp, id: String) { app.prefs.edit().putString(KEY, id).apply() }
 
+    /** Затемнение фона и «стекло» под текстом для новых партитур (0..0.9). */
+    fun dim(app: PaperApp): Float = app.prefs.getFloat("score_dim", 0f).coerceIn(0f, 0.9f)
+    fun setDim(app: PaperApp, v: Float) { app.prefs.edit().putFloat("score_dim", v).apply() }
+    fun panel(app: PaperApp): Float = app.prefs.getFloat("score_panel", 0f).coerceIn(0f, 0.9f)
+    fun setPanel(app: PaperApp, v: Float) { app.prefs.edit().putFloat("score_panel", v).apply() }
+
     private fun dir(ctx: Context) = File(ctx.filesDir, "score_bg").apply { mkdirs() }
     fun file(ctx: Context, name: String) = File(dir(ctx), name)
     fun customNames(ctx: Context): List<String> =

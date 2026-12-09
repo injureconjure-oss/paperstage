@@ -32,6 +32,8 @@ import app.paper.database.NoteEntity
 import app.paper.editor.BT
 import app.paper.media.AttachMeta
 import app.paper.media.RecorderState
+import app.paper.thoughts.ThoughtNotes
+import app.paper.thoughts.ThoughtOps
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,6 +50,11 @@ import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+
+/** Какая заметка сейчас открыта в редакторе: туда клип вставляет сам редактор, в остальные заметки сервис пишет прямо в базу. */
+object OpenEditor {
+    @Volatile var noteId: String? = null
+}
 
 object CaptureState {
     data class S(val recording: Boolean = false, val elapsedMs: Long = 0L, val noteId: String? = null, val video: Boolean = false)
@@ -87,6 +94,10 @@ class CaptureService : Service() {
     private var wantAudio = true
     private var noteId = ""
     private var title = ""
+    private var srcId = ""
+    private var srcPos = -1L
+    private var micMode = false
+    private var wavChannels = 2
     private var startedAt = 0L
     private var finishing = false
 
@@ -115,7 +126,7 @@ class CaptureService : Service() {
         val open = PendingIntent.getActivity(this, 0, packageManager.getLaunchIntentForPackage(packageName), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 2, Intent(this, CaptureService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CH).setSmallIcon(android.R.drawable.presence_video_online)
-            .setContentTitle(if (wantVideo) "Sofi: идёт запись экрана" else "Sofi: идёт запись звука телефона")
+            .setContentTitle(if (wantVideo) "Sofi: идёт запись экрана" else if (micMode) "Sofi: идёт запись через микрофон" else "Sofi: идёт запись звука телефона")
             .setContentText("Нажмите «Стоп», чтобы сохранить клип в заметку")
             .setContentIntent(open).setOngoing(true)
             .addAction(0, "Стоп и сохранить", stop).build()
@@ -150,10 +161,14 @@ class CaptureService : Service() {
         wantAudio = i.getBooleanExtra("audio", true) && Build.VERSION.SDK_INT >= 29
         noteId = i.getStringExtra("noteId").orEmpty()
         title = i.getStringExtra("title").orEmpty()
+        srcId = i.getStringExtra("srcId").orEmpty()
+        srcPos = i.getLongExtra("srcPos", -1L)
+        micMode = i.getBooleanExtra("mic", false) && Build.VERSION.SDK_INT >= 29
         if (data == null) { fail("Нет разрешения на захват экрана"); return }
         try {
             ServiceCompat.startForeground(this, NID, notification(),
-                if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0)
+                if (Build.VERSION.SDK_INT >= 30 && micMode) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                else if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0)
         } catch (e: Throwable) { fail(e.message ?: e.javaClass.simpleName); return }
         try {
             val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -205,14 +220,24 @@ class CaptureService : Service() {
     @RequiresApi(29)
     @SuppressLint("MissingPermission")
     private fun startAudio29(p: MediaProjection, f: File) {
-        val cfg = AudioPlaybackCaptureConfiguration.Builder(p)
-            .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
-            .addMatchingUsage(AudioAttributes.USAGE_GAME)
-            .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
-            .build()
-        val fmt = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_IN_STEREO).build()
-        val minBuf = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT)
-        val rec = AudioRecord.Builder().setAudioFormat(fmt).setBufferSizeInBytes(max(minBuf, 8192) * 4).setAudioPlaybackCaptureConfig(cfg).build()
+        val chMask = if (micMode) AudioFormat.CHANNEL_IN_MONO else AudioFormat.CHANNEL_IN_STEREO
+        wavChannels = if (micMode) 1 else 2
+        val fmt = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(RATE).setChannelMask(chMask).build()
+        val minBuf = AudioRecord.getMinBufferSize(RATE, chMask, AudioFormat.ENCODING_PCM_16BIT)
+        val builder = AudioRecord.Builder().setAudioFormat(fmt).setBufferSizeInBytes(max(minBuf, 8192) * 4)
+        if (micMode) {
+            // запасной путь для приложений, запретивших запись своего звука: пишем то, что слышит микрофон (динамик телефона, без наушников)
+            builder.setAudioSource(MediaRecorder.AudioSource.MIC)
+        } else {
+            builder.setAudioPlaybackCaptureConfig(
+                AudioPlaybackCaptureConfiguration.Builder(p)
+                    .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                    .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                    .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+                    .build()
+            )
+        }
+        val rec = builder.build()
         if (rec.state != AudioRecord.STATE_INITIALIZED) { rec.release(); throw IllegalStateException("Не удалось начать захват звука") }
         audioRec = rec
         audioPeak = 0
@@ -242,7 +267,7 @@ class CaptureService : Service() {
                     runCatching { rec.stop() }
                     rec.release()
                     raf.seek(0)
-                    raf.write(wavHeader(total, RATE, 2))
+                    raf.write(wavHeader(total, RATE, wavChannels))
                 }
             } catch (_: Throwable) { runCatching { rec.release() } }
         }.also { it.start() }
@@ -267,7 +292,7 @@ class CaptureService : Service() {
         audioRunning = false
         runCatching { audioThread?.join(2000) }
         audioThread = null
-        val silent = wantAudio && audioPeak < 8
+        val silent = wantAudio && !micMode && audioPeak < 8
         var videoOk = videoFile != null
         recorder?.let { r -> try { r.stop() } catch (_: Exception) { videoOk = false }; runCatching { r.release() } }
         recorder = null
@@ -276,7 +301,7 @@ class CaptureService : Service() {
         val video = videoFile?.takeIf { videoOk && it.exists() && it.length() > 0 }
         val wav = wavFile?.takeIf { it.exists() && it.length() > 44 }
         videoFile = null; wavFile = null
-        val nid = noteId; val ttl = title
+        val nid = noteId; val ttl = title; val sid = srcId; val spos = srcPos; val mic = micMode
         CaptureState.state.value = CaptureState.S()
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         stopSelf()
@@ -284,12 +309,21 @@ class CaptureService : Service() {
         val app = application as PaperApp
         scope.launch {
             val stamp = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date())
-            val created = nid.isEmpty()
-            val target = if (created) UUID.randomUUID().toString() else nid
+            // запуск с карточки «Сейчас играет» или из источника в «Мыслях»: клип попадает в заметку новой мысли этого источника
+            var existing = nid
+            if (existing.isEmpty() && sid.isNotEmpty()) {
+                existing = runCatching {
+                    val tid = ThoughtOps.addToSource(app, sid, "", spos.takeIf { it >= 0L }, "Запись")
+                    val th = app.db.thoughts().thoughtById(tid)
+                    if (th != null) ThoughtNotes.ensure(app, th) else ""
+                }.getOrDefault("")
+            }
+            val created = existing.isEmpty()
+            val target = if (created) UUID.randomUUID().toString() else existing
             val metas = ArrayList<AttachMeta>()
             try {
                 if (video != null) metas.add(ClipFiles.attach(app, target, video, "Экран $stamp", "VIDEO", "video/mp4", true))
-                if (wav != null) metas.add(ClipFiles.attach(app, target, wav, "Звук телефона $stamp", "AUDIO", "audio/wav", true))
+                if (wav != null) metas.add(ClipFiles.attach(app, target, wav, if (mic) "Звук с микрофона $stamp" else "Звук телефона $stamp", "AUDIO", "audio/wav", true))
             } catch (e: Throwable) { CaptureState.error.value = "Не удалось сохранить клип: ${e.message}"; return@launch }
             if (created) {
                 val now = System.currentTimeMillis()
@@ -305,9 +339,13 @@ class CaptureService : Service() {
                     searchText = metas.joinToString("\n") { it.name },
                     hasVideo = metas.any { it.kind == BT.VIDEO }, hasAudio = metas.any { it.kind == BT.AUDIO },
                     createdAt = now, updatedAt = now), list)
-            } else {
-                // заметка уже открыта в редакторе: он сам вставит клипы, как вставляет записи диктофона
+            } else if (OpenEditor.noteId == target) {
+                // заметка открыта в редакторе: он сам вставит клипы, как вставляет записи диктофона
                 RecorderState.pending.value = RecorderState.pending.value + metas
+            } else {
+                // заметка закрыта: кладём клипы прямо в неё, чтобы они играли внутри заметки, а не только в «Медиа»
+                try { ClipFiles.appendToNote(app, target, metas) }
+                catch (e: Throwable) { CaptureState.error.value = "Клип сохранён, но не вставлен в заметку: ${e.message}" }
             }
             notifyDone(app, target, silent, metas.size)
         }
@@ -321,7 +359,7 @@ class CaptureService : Service() {
             val open = Intent(app, MainActivity::class.java).setAction("app.paper.LAUNCH").putExtra("act", "OPEN").putExtra("noteId", target)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             val pi = PendingIntent.getActivity(app, 5, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            val text = if (silent) "Но звук получился тихим: приложение, скорее всего, запретило запись своего звука."
+            val text = if (silent) "Но звук получился тихим: приложение, скорее всего, запретило запись своего звука. Попробуйте режим «Через микрофон»."
                 else "Клип добавлен в заметку. Нажмите, чтобы открыть."
             val n = NotificationCompat.Builder(app, CH).setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setContentTitle(if (count > 1) "Sofi: клипы сохранены" else "Sofi: клип сохранён")

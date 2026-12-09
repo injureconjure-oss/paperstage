@@ -3,6 +3,10 @@ package app.paper.capture
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
+import app.paper.PaperApp
+import app.paper.database.AttachmentEntity
+import app.paper.database.BlockEntity
+import app.paper.editor.BT
 import app.paper.media.AttachMeta
 import app.paper.media.AttachmentStore
 import app.paper.media.ImageLoader
@@ -42,5 +46,31 @@ object ClipFiles {
         val m = AttachMeta(id, noteId, kind, name, mime, out.name, thumb, out.length(), dur)
         AttachmentStore.writeMeta(ctx, m)
         return m
+    }
+
+    /** Добавляет готовые клипы в уже существующую заметку (когда она не открыта в редакторе). Вызывать не в главном потоке. */
+    suspend fun appendToNote(app: PaperApp, noteId: String, metas: List<AttachMeta>) {
+        val now = System.currentTimeMillis()
+        val (note, blocks) = app.notes.load(noteId)
+        if (note == null) return
+        val list = ArrayList<BlockEntity>(blocks)
+        val last = list.lastOrNull()
+        val lastBlank = last != null && last.type == BT.PARAGRAPH && last.text.isBlank() && last.attachmentId == null
+        var at = if (lastBlank) list.size - 1 else list.size
+        for (m in metas) {
+            app.db.attachments().upsert(AttachmentEntity(m.id, noteId, m.kind, m.name, m.mime, "attachments/$noteId/${m.file}",
+                m.thumb?.let { "attachments/$noteId/$it" }, m.size, m.durationMs, now))
+            list.add(at, BlockEntity(UUID.randomUUID().toString(), noteId, 0, m.kind, if (m.kind == BT.AUDIO) m.name else "", "[]", m.id, false))
+            at++
+        }
+        if (!lastBlank) list.add(BlockEntity(UUID.randomUUID().toString(), noteId, 0, BT.PARAGRAPH, "", "[]", null, false))
+        val fixed = list.mapIndexed { i, b -> b.copy(position = i) }
+        app.notes.save(
+            note.copy(
+                hasAudio = note.hasAudio || metas.any { it.kind == BT.AUDIO },
+                hasVideo = note.hasVideo || metas.any { it.kind == BT.VIDEO },
+                updatedAt = now
+            ), fixed
+        )
     }
 }

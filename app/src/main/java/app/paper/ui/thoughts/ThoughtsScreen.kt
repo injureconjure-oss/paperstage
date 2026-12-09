@@ -169,6 +169,7 @@ private fun NowPlayingCard(onThought: (Playing) -> Unit) {
     var enabled by remember { mutableStateOf(NowPlaying.enabled(ctx)) }
     var np by remember { mutableStateOf<Playing?>(null) }
     var hidden by remember { mutableStateOf(app.prefs.getBoolean("np_hint_hidden", false)) }
+    val capScope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         while (true) {
             enabled = NowPlaying.enabled(ctx)
@@ -187,7 +188,12 @@ private fun NowPlayingCard(onThought: (Playing) -> Unit) {
                 Text(p.display, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                 Text(fmtTc(p.positionMs), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
             }
-            IconButton(onClick = { ctx.startActivity(CaptureActivity.createIntent(ctx, null, p.display)) }) { Icon(Icons.Outlined.ScreenShare, "Записать кусок трека") }
+            IconButton(onClick = {
+                capScope.launch {
+                    val sid = ThoughtOps.sourceFor(app, p)
+                    ctx.startActivity(CaptureActivity.createIntent(ctx, null, p.display, sid, p.positionMs))
+                }
+            }) { Icon(Icons.Outlined.ScreenShare, "Записать кусок трека") }
             Button(onClick = { onThought(p) }) { Text("Мысль") }
         }
     } else if (!enabled && !hidden) {
@@ -378,6 +384,9 @@ private fun SourceScreen(id: String, onOpenNote: (String) -> Unit, onBack: () ->
         text = ""; photo = null
     }
 
+    var dimOn by remember(id) { mutableStateOf(prefs.getBoolean("dim_$id", false)) }
+    Box(Modifier.fillMaxSize()) {
+    if (dimOn) Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.background.copy(alpha = .8f)))
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Назад") }
@@ -385,6 +394,14 @@ private fun SourceScreen(id: String, onOpenNote: (String) -> Unit, onBack: () ->
                 Text(source?.title ?: "", style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 Text(kind.title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            IconButton(onClick = { dimOn = !dimOn; prefs.edit().putBoolean("dim_$id", dimOn).apply() }) {
+                Icon(Icons.Outlined.BrightnessMedium, "Затемнить фон", tint = if (dimOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+            }
+            if (kind.timed) IconButton(onClick = {
+                val live = player?.takeIf { source?.title?.contains(it.title, true) == true }
+                val pos = live?.positionMs ?: if (off > 0 || start > 0) elapsed() else -1L
+                ctx.startActivity(CaptureActivity.createIntent(ctx, null, source?.title, id, pos))
+            }) { Icon(Icons.Outlined.ScreenShare, "Записать звук телефона") }
             if (!source?.url.isNullOrBlank()) IconButton(onClick = { openLink(if (kind.timed && (off > 0 || start > 0)) elapsed() else null) }) { Icon(Icons.Outlined.OpenInBrowser, "Открыть ссылку") }
             IconButton(onClick = { renaming = true }) { Icon(Icons.Outlined.Edit, "Переименовать") }
             IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, "Удалить") }
@@ -421,6 +438,7 @@ private fun SourceScreen(id: String, onOpenNote: (String) -> Unit, onBack: () ->
             IconButton(onClick = { send(true) }) { Icon(Icons.Outlined.StickyNote2, "Развернуть в заметку") }
             FilledIconButton(onClick = { send() }, enabled = text.isNotBlank() || photo != null) { Icon(Icons.AutoMirrored.Outlined.Send, "Добавить") }
         }
+    }
     }
 
     editing?.let { t ->
