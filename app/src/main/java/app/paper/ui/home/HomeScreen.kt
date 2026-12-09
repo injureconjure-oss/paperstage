@@ -32,12 +32,15 @@ import app.paper.notes.*
 import app.paper.templates.Template
 import app.paper.templates.TemplatesSheet
 import app.paper.templates.TrackMarkersSheet
+import androidx.compose.ui.platform.LocalContext
+import app.paper.PaperApp
+import app.paper.score.ScoreSettings
 import java.text.DateFormat
 import java.util.Date
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit, onTemplate: (Template) -> Unit = {}) {
+fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit, onTemplate: (Template) -> Unit = {}, onScore: () -> Unit = {}) {
     val s by vm.state.collectAsState()
     val folders by vm.folders.collectAsState()
     val tags by vm.tags.collectAsState()
@@ -93,14 +96,36 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit, onTemplate: (Templat
             }
         }
         if (showFolders) FolderSheet(vm, folders, s.folderId) { showFolders = false }
-        if (showTemplates) TemplatesSheet(onPick = { showTemplates = false; if (it.key == "fl_track") markerTpl = it else onTemplate(it) }, onDismiss = { showTemplates = false })
+        if (showTemplates) TemplatesSheet(onPick = { showTemplates = false; if (it.key == "fl_track") markerTpl = it else if (it.key == "score") onScore() else onTemplate(it) }, onDismiss = { showTemplates = false })
         markerTpl?.let { b -> TrackMarkersSheet(b, onDone = { markerTpl = null; onTemplate(it) }, onDismiss = { markerTpl = null }) }
-        ExtendedFloatingActionButton(
-            onClick = { vm.newNote(onOpen); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
-            icon = { Icon(Icons.Outlined.Edit, null) }, text = { Text("Новая") },
-            containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
-        )
+        Column(Modifier.align(Alignment.BottomEnd).padding(20.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ScoreFab(onClick = { onScore(); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) })
+            ExtendedFloatingActionButton(
+                onClick = { vm.newNote(onOpen); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+                icon = { Icon(Icons.Outlined.Edit, null) }, text = { Text("Новая") },
+                containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        }
+    }
+}
+
+/** Маленькая карточка в углу: выглядит как заметка с фоном партитуры. Нажатие создаёт новую личную партитуру. */
+@Composable
+private fun ScoreFab(onClick: () -> Unit) {
+    val app = LocalContext.current.applicationContext as PaperApp
+    val r = LocalCardRadius.current.dp
+    val bg = rememberBg("score", remember { ScoreSettings.bgId(app) })
+    val text = if (bg == null || bg.isDark) Color(0xFFF2EEE6) else Color(0xFF211C16)
+    Box(
+        Modifier.width(132.dp).height(64.dp).clip(RoundedCornerShape(r)).background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(0.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(r)).clickable(onClick = onClick)
+    ) {
+        if (bg != null) BgImage(bg, Modifier.matchParentSize())
+        if (bg != null && bg.isDark) Box(Modifier.matchParentSize().background(Color(0x59000000)))
+        Row(Modifier.align(Alignment.Center).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Outlined.MusicNote, null, tint = text, modifier = Modifier.size(22.dp))
+            Text("Личная партитура", style = MaterialTheme.typography.titleMedium, color = text, maxLines = 2)
+        }
     }
 }
 
@@ -125,6 +150,7 @@ private fun NoteCard(n: NoteEntity, s: HomeState, onPin: () -> Unit, onTrash: ()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(n.title.ifBlank { "Без названия" }, style = MaterialTheme.typography.titleMedium, color = text,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (n.kind == "score") Icon(Icons.Outlined.MusicNote, null, tint = text, modifier = Modifier.padding(end = 6.dp).size(16.dp))
                 n.labelColor?.let { Box(Modifier.padding(end = 6.dp).size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(it))) }
                 if (n.locked) Icon(Icons.Outlined.Lock, null, tint = text, modifier = Modifier.size(16.dp))
                 if (n.favorite) Icon(Icons.Outlined.Star, null, tint = text, modifier = Modifier.size(16.dp))

@@ -4,7 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
 import app.paper.R
 
-enum class Collection(val title: String) { BLUE("Blue"), RED("Red"), NATURAL("Natural"), DARK("Dark"), MINIMAL("Minimal"), SKY("Sky"), WINTER("Winter"), SPACE("Space"), COZY("Cozy"), MOTION("Motion") }
+enum class Collection(val title: String) { BLUE("Blue"), RED("Red"), NATURAL("Natural"), DARK("Dark"), MINIMAL("Minimal"), SKY("Sky"), WINTER("Winter"), SPACE("Space"), COZY("Cozy"), MOTION("Motion"), SCORE("Score") }
 
 /** [isDark] decides the default readable text colour (see [Contrast]). */
 data class PaperBackground(

@@ -27,6 +27,8 @@ data class NoteEntity(
     val labelColor: Long? = null,
     val openTasks: Int = 0,
     val hidden: Boolean = false,
+    /** "" = обычная заметка, "score" = личная партитура. */
+    val kind: String = "",
 )
 
 /** Structured document block. type: PARAGRAPH, HEADING, CHECK, BULLET, NUMBER, QUOTE, DIVIDER, IMAGE, VIDEO, AUDIO, FILE, TABLE */

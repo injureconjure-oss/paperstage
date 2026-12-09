@@ -135,7 +135,7 @@ class EditorViewModel(
         }
         if (i == 0) return
         val prev = s.blocks[i - 1]
-        if (prev.type == BT.MONEY || prev.type == BT.TOTAL || prev.type == BT.TIMENOTE) { focusBlock(prev.id, 0); return } // суммы не удаляются случайно
+        if (prev.type == BT.MONEY || prev.type == BT.TOTAL || prev.type == BT.TIMENOTE || prev.type == BT.STAFF) { focusBlock(prev.id, 0); return } // суммы не удаляются случайно
         edit { st ->
             val nb = st.blocks.toMutableList()
             if (prev.type !in BT.TEXT) {
@@ -210,6 +210,8 @@ class EditorViewModel(
             s.copy(blocks = l)
         }
     }
+    /** Нотный стан для личной партитуры: ноты и рукописные пометки хранятся в тексте блока (JSON). */
+    fun insertStaff(clef: String = "G") = edit { insertAfterActive(it, EBlock(newId(), BT.STAFF, StaffJson.encode(Staff(clef = clef)))) }
     fun insertTotal() = edit { insertAfterActive(it, EBlock(newId(), BT.TOTAL)) }
     fun insertDrawing(attId: String) {
         repo.addAttachmentAsync(AttachmentEntity(attId, noteId, "DRAWING", "Рисунок", "image/png",

@@ -229,6 +229,7 @@ private fun BlockRow(b: EBlock, number: Int, focusReq: FocusReq?, vm: EditorView
         BT.LINK -> LinkBlock(b, color, vm)
         BT.MONEY -> MoneyRow(b, focusReq, vm, color, ns)
         BT.TOTAL -> TotalRow(b, total, color, vm)
+        BT.STAFF -> StaffBlock(b, color, vm)
         BT.TIMENOTE -> TimeNoteRow(b, audioId, vm, color, ns)
         BT.IMAGE, BT.VIDEO, BT.AUDIO, BT.FILE -> AttachmentBlock(b.id, b.type, b.attachmentId, b.text, noteId, color, vm)
         else -> TextRow(b, number, focusReq, vm, color, hint, ns)
@@ -417,6 +418,7 @@ private fun Toolbar(vm: EditorViewModel, st: EditorState, color: Color, media: M
             TB(Icons.Outlined.Link, "Ссылка", onClick = onLink)
             TB(Icons.Outlined.Payments, "Сумма") { vm.insertMoney() }
             TB(Icons.Outlined.Calculate, "Итого") { vm.insertTotal() }
+            TB(Icons.Outlined.MusicNote, "Нотный стан") { vm.insertStaff() }
             TB(Icons.Outlined.Brush, "Рисовать", onClick = onDraw)
             TB(Icons.Outlined.Image, "Фото из галереи") { media.pickImage() }
             TB(Icons.Outlined.PhotoCamera, "Камера") { media.camera() }

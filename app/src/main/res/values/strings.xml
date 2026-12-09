@@ -1,9 +1,0 @@
-<resources>
-    <string name="w_quick_desc">Быстрое создание: заметка, аудио, фото, чек-лист</string>
-    <string name="w_note_desc">Выбранная заметка на рабочем столе</string>
-    <string name="w_list_desc">Последние или закреплённые заметки</string>
-    <string name="w_tasks_desc">Задачи из чек-листов с галочками</string>
-    <string name="shortcut_thought_short">Мысль</string>
-    <string name="shortcut_thought_long">Быстрая мысль</string>
-    <string name="w_sheet_desc">Листок с фоном из приложения: цитата, дата или календарь</string>
-</resources>

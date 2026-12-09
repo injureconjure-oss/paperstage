@@ -23,6 +23,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import app.paper.backgrounds.PaperBackgrounds
+import app.paper.PaperApp
+import app.paper.score.ScoreBackgrounds
+import app.paper.score.ScoreSettings
 import app.paper.media.AttachmentStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -107,6 +110,20 @@ fun StyleSheet(vm: EditorViewModel, st: EditorState, onDismiss: () -> Unit) {
                                 .border(if (sel) 2.dp else 0.5.dp, MaterialTheme.colorScheme.primary.copy(if (sel) 1f else .3f), RoundedCornerShape(12.dp))
                                 .clickable { vm.setBackground(b.id) }, contentScale = ContentScale.Crop)
                         }
+                    }
+                }
+            }
+            item { Text("Фоны партитуры", style = MaterialTheme.typography.titleMedium) }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item {
+                        OutlinedButton(onClick = { vm.setBackground(ScoreSettings.bgId(ctx.applicationContext as PaperApp)) }, modifier = Modifier.height(110.dp)) { Text("Мой по\nумолчанию") }
+                    }
+                    items(ScoreBackgrounds.all, key = { it.id }) { b ->
+                        val sel = st.backgroundId == b.id
+                        Image(painterResource(b.res), b.name, Modifier.width(80.dp).height(110.dp).clip(RoundedCornerShape(12.dp))
+                            .border(if (sel) 2.dp else 0.5.dp, MaterialTheme.colorScheme.primary.copy(if (sel) 1f else .3f), RoundedCornerShape(12.dp))
+                            .clickable { vm.setBackground(b.id) }, contentScale = ContentScale.Crop)
                     }
                 }
             }

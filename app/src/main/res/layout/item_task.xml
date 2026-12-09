@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/item_root" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="6dp" android:paddingTop="6dp" android:paddingBottom="6dp">
-    <ImageView android:id="@+id/task_check" android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_w_box" />
-    <LinearLayout android:id="@+id/task_text_box" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="10dp" android:orientation="vertical">
-        <TextView android:id="@+id/task_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:maxLines="2" android:ellipsize="end" />
-        <TextView android:id="@+id/task_note" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" />
-    </LinearLayout>
-</LinearLayout>

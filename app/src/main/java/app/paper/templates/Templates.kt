@@ -70,6 +70,8 @@ object Templates {
             listOf("Книги и фильмы", "Что посмотреть"), "Что посмотреть", listOf(h("Что посмотреть"), c(), c(), c())),
         Template("fl_track", "Музыка", "Трек в FL Studio", "Темп, тональность, жанр, синты, эффекты, чек-лист и структура", Icons.Outlined.Tune,
             listOf("Музыка", "Треки"), "Новый трек", emptyList()),
+        Template("score", "Музыка", "Личная партитура", "Секреты Геса: ноты, схемы, слова, ссылки, числа компрессии", Icons.Outlined.MusicNote,
+            emptyList(), "Партитура", emptyList()),
         Template("shazam", "Музыка", "Шазам", "Скриншоты найденных треков", Icons.Outlined.MusicNote,
             listOf("Музыка", "Шазам"), "Шазам", listOf(h("Шазам"), p()), start = "GALLERY"),
         Template("spotify", "Музыка", "Спотифай", "Скриншоты и ссылки из Spotify", Icons.Outlined.Headphones,

@@ -117,6 +117,7 @@ object Money {
             when (b.type) {
                 BT.MONEY -> b.copy(type = if (b.checked) BT.CHECK else BT.BULLET, text = line(b.text, false), spansJson = "[]")
                 BT.TOTAL -> b.copy(type = BT.HEADING, text = totalLine(tot[i]), spansJson = "[]")
+                BT.STAFF -> b.copy(type = BT.QUOTE, text = StaffText.describe(b.text), spansJson = "[]")
                 BT.TIMENOTE -> TimeNote.parse(b.text).let { (ms, t) -> b.copy(type = BT.QUOTE, text = "${app.paper.media.fmtTime(ms)} — $t", spansJson = "[]") }
                 else -> b
             }

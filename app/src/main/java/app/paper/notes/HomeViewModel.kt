@@ -12,7 +12,7 @@ import java.util.UUID
 
 enum class Layout { LIST, GRID }
 enum class Density { COMPACT, COMFORTABLE }
-enum class Filter(val title: String) { ALL("Все"), PINNED("Закреплённые"), FAVORITES("Избранные"), TODAY("Сегодня"), WEEK("Неделя"),
+enum class Filter(val title: String) { ALL("Все"), SCORE("Личная партитура"), PINNED("Закреплённые"), FAVORITES("Избранные"), TODAY("Сегодня"), WEEK("Неделя"),
     PHOTOS("Фото"), VIDEO("Видео"), AUDIO("Аудио"), CHECKLISTS("Чек-листы"), UNFINISHED("Незавершённые") }
 
 data class HomeState(
@@ -38,7 +38,7 @@ class HomeViewModel(private val repo: NoteRepository, db: app.paper.database.Pap
         val now = System.currentTimeMillis(); val day = 86_400_000L
         val filtered = n.filter {
             when (fl) {
-                Filter.ALL -> true; Filter.PINNED -> it.pinned; Filter.FAVORITES -> it.favorite
+                Filter.ALL -> true; Filter.SCORE -> it.kind == "score"; Filter.PINNED -> it.pinned; Filter.FAVORITES -> it.favorite
                 Filter.TODAY -> now - it.updatedAt < day; Filter.WEEK -> now - it.updatedAt < 7 * day
                 Filter.PHOTOS -> it.hasImages; Filter.VIDEO -> it.hasVideo; Filter.AUDIO -> it.hasAudio
                 Filter.CHECKLISTS -> it.hasChecklist; Filter.UNFINISHED -> it.openTasks > 0
