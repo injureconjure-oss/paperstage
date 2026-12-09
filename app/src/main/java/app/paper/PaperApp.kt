@@ -20,6 +20,8 @@ class PaperApp : Application() {
             runCatching { java.io.File(filesDir, "last_crash.txt").writeText("${java.util.Date()}\n" + android.util.Log.getStackTraceString(e)) }
             old?.uncaughtException(t, e)
         }
+        // библиотека стикеров: загрузка (и первое наполнение) в фоне
+        kotlin.concurrent.thread { runCatching { app.paper.stickers.StickerStore.init(this) } }
         // обновляем расписание автокопии (раз в день), если она включена
         runCatching { if (app.paper.export.Backup.autoEnabled(this)) app.paper.export.Backup.setAuto(this, true) }
     }

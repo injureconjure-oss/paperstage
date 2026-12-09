@@ -14,6 +14,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import app.paper.editor.NoteStyleJson
+import app.paper.stickers.StickerImg
+import app.paper.stickers.rememberStickerImg
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -132,6 +136,10 @@ private fun ScoreFab(onClick: () -> Unit) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NoteCard(n: NoteEntity, s: HomeState, onPin: () -> Unit, onTrash: () -> Unit, onOpen: () -> Unit) {
+    // внешнее оформление: стикер вместо обычной карточки (пропорции стикера не меняются)
+    val frameId = remember(n.styleJson) { NoteStyleJson.decode(n.styleJson).frame }
+    val frameImg = rememberStickerImg(frameId, 700)
+    if (frameImg != null) { FramedNoteCard(n, s, frameImg, onPin, onTrash, onOpen); return }
     val r = LocalCardRadius.current.dp
     val bg = rememberBg(n.id, n.backgroundId)
     val plain = MaterialTheme.colorScheme.surfaceVariant
@@ -177,6 +185,40 @@ private fun NoteCard(n: NoteEntity, s: HomeState, onPin: () -> Unit, onTrash: ()
         DropdownMenu(menu, { menu = false }) {
             DropdownMenuItem(text = { Text(if (n.pinned) "Открепить" else "Закрепить") }, onClick = { menu = false; onPin() })
             DropdownMenuItem(text = { Text("В корзину") }, onClick = { menu = false; onTrash() })
+        }
+    }
+}
+
+/** Карточка заметки в форме стикера: картинка целиком, текст внутри неё. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FramedNoteCard(n: NoteEntity, s: HomeState, img: StickerImg, onPin: () -> Unit, onTrash: () -> Unit, onOpen: () -> Unit) {
+    val text = if (img.dark) Color(0xFFF2EEE6) else Color(0xFF211C16)
+    val compact = s.density == Density.COMPACT
+    var menu by remember { mutableStateOf(false) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val h = minOf(maxWidth / img.aspect, if (compact) 170.dp else 230.dp)
+        val w = h * img.aspect
+        Box(Modifier.align(Alignment.Center).size(w, h).combinedClickable(onClick = onOpen, onLongClick = { menu = true })) {
+            Image(img.bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            Column(Modifier.fillMaxSize().padding(horizontal = w * 0.15f, vertical = h * 0.17f).clipToBounds()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(n.title.ifBlank { "Без названия" }, style = MaterialTheme.typography.titleSmall, color = text,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (n.locked) Icon(Icons.Outlined.Lock, null, tint = text, modifier = Modifier.size(14.dp))
+                    if (n.favorite) Icon(Icons.Outlined.Star, null, tint = text, modifier = Modifier.size(14.dp))
+                    if (n.pinned) Icon(Icons.Outlined.PushPin, null, tint = text, modifier = Modifier.size(14.dp))
+                }
+                if (n.locked) Text("Заметка защищена", style = MaterialTheme.typography.bodySmall, color = text.copy(alpha = .6f))
+                else if (n.preview.isNotBlank()) Text(n.preview, style = MaterialTheme.typography.bodySmall, color = text.copy(alpha = .85f),
+                    maxLines = if (compact) 1 else 3, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.weight(1f, fill = true))
+                Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(n.updatedAt)), style = MaterialTheme.typography.labelSmall, color = text.copy(alpha = .6f))
+            }
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem(text = { Text(if (n.pinned) "Открепить" else "Закрепить") }, onClick = { menu = false; onPin() })
+                DropdownMenuItem(text = { Text("В корзину") }, onClick = { menu = false; onTrash() })
+            }
         }
     }
 }

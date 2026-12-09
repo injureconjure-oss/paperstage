@@ -49,6 +49,10 @@ object Backup {
             troot.walkTopDown().filter { it.isFile }.forEach { f ->
                 z.putNextEntry(ZipEntry("thoughts/" + f.relativeTo(troot).path)); f.inputStream().use { it.copyTo(z) }; z.closeEntry()
             }
+            val sroot = File(ctx.filesDir, "stickers")
+            sroot.walkTopDown().filter { it.isFile && !it.name.endsWith(".tmp") }.forEach { f ->
+                z.putNextEntry(ZipEntry("stickers/" + f.relativeTo(sroot).path)); f.inputStream().use { it.copyTo(z) }; z.closeEntry()
+            }
         }
         db.delete()
     }
@@ -60,10 +64,15 @@ object Backup {
         var hasDb = false
         val files = ArrayList<Pair<String, File>>()
         val thoughtFiles = ArrayList<Pair<String, File>>()
+        val stickerFiles = ArrayList<Pair<String, File>>()
         ZipInputStream(input).use { z ->
             var e = z.nextEntry
             while (e != null) {
                 if (e.name == DB) { dbTmp.outputStream().use { z.copyTo(it) }; hasDb = true }
+                else if (e.name.startsWith("stickers/") && !e.isDirectory && !e.name.contains("..")) {
+                    val t = File(ctx.cacheDir, "restore_att/" + e.name).apply { parentFile?.mkdirs() }
+                    t.outputStream().use { z.copyTo(it) }; stickerFiles.add(e.name.removePrefix("stickers/") to t)
+                }
                 else if (e.name.startsWith("thoughts/") && !e.isDirectory && !e.name.contains("..")) {
                     val t = File(ctx.cacheDir, "restore_att/" + e.name).apply { parentFile?.mkdirs() }
                     t.outputStream().use { z.copyTo(it) }; thoughtFiles.add(e.name.removePrefix("thoughts/") to t)
@@ -84,6 +93,10 @@ object Backup {
         files.forEach { (rel, t) -> t.copyTo(File(root, rel).apply { parentFile?.mkdirs() }, overwrite = true) }
         val troot = File(ctx.filesDir, "thoughts")
         thoughtFiles.forEach { (rel, t) -> t.copyTo(File(troot, rel).apply { parentFile?.mkdirs() }, overwrite = true) }
+        if (stickerFiles.isNotEmpty()) {
+            val sroot = File(ctx.filesDir, "stickers")
+            stickerFiles.forEach { (rel, t) -> t.copyTo(File(sroot, rel).apply { parentFile?.mkdirs() }, overwrite = true) }
+        }
         File(ctx.cacheDir, "restore_att").deleteRecursively(); dbTmp.delete()
         true
     }

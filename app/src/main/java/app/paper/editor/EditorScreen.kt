@@ -60,6 +60,8 @@ import app.paper.backgrounds.*
 import app.paper.capture.CaptureActivity
 import app.paper.capture.OpenEditor
 import app.paper.draw.DrawingStore
+import app.paper.stickers.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -69,9 +71,13 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
     val st by vm.state.collectAsState()
     val ns = st.style
     val bg = if (ns.decor) rememberBg(vm.noteId, st.backgroundId) else null
+    // внутренний фон-стикер: не зависит от «декоративного фона», типа и вида заметки
+    val innerImg = rememberStickerImg(ns.innerBg, 1100)
     val surface = MaterialTheme.colorScheme.background
-    val bgColor = if (bg == null) surface else if (bg.isDark) Color(0xFF222222) else Color(0xFFEEEEEE)
-    val autoColor = if (bg == null) MaterialTheme.colorScheme.onSurface else Contrast.ensure(bg.defaultText, bgColor)
+    val bgColor = if (innerImg != null) (if (innerImg.dark) Color(0xFF222222) else Color(0xFFEEEEEE))
+                  else if (bg == null) surface else if (bg.isDark) Color(0xFF222222) else Color(0xFFEEEEEE)
+    val autoColor = if (innerImg != null) Contrast.ensure(if (innerImg.dark) Color(0xFFF2EEE6) else Color(0xFF211C16), bgColor)
+                    else if (bg == null) MaterialTheme.colorScheme.onSurface else Contrast.ensure(bg.defaultText, bgColor)
     val textColor = ns.color?.let { Contrast.ensure(Color(it), bgColor) } ?: autoColor
     var sheet by remember { mutableStateOf(false) }
     var recorder by remember { mutableStateOf(false) }
@@ -79,6 +85,9 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
     var options by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf(false) }
     var linkDialog by remember { mutableStateOf(false) }
+    var stickerSheet by remember { mutableStateOf(false) }
+    var selectedSticker by remember { mutableStateOf<String?>(null) }
+    val scrollHolder = remember { arrayOfNulls<State<Float>>(1) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     fun importAll(uris: List<Uri>, cleanup: File? = null) {
@@ -164,6 +173,7 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
             if (bg.busy) Box(Modifier.matchParentSize().background(if (bg.isDark) Color(0x66000000) else Color(0x80FFFFFF)))
             if (ns.dim > 0f) Box(Modifier.matchParentSize().background((if (bg.isDark) Color.Black else Color.White).copy(alpha = ns.dim)))
         }
+        if (innerImg != null) Image(innerImg.bmp, null, Modifier.matchParentSize(), contentScale = if (ns.innerFit == "fill") ContentScale.Crop else ContentScale.Fit, alpha = ns.innerAlpha)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.closeAndCleanup(); onBack() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Назад", tint = textColor) }
@@ -177,6 +187,7 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
                     Icon(Icons.Outlined.BrightnessMedium, "Затемнить фон", tint = if (ns.dim > 0f) MaterialTheme.colorScheme.primary else textColor)
                 }
                 IconButton(onClick = { options = true }) { Icon(Icons.Outlined.MoreVert, "Параметры", tint = textColor) }
+                IconButton(onClick = { stickerSheet = true }) { Icon(Icons.Outlined.EmojiEmotions, "Стикеры", tint = if (ns.stickers.isNotEmpty() || ns.innerBg != null || ns.frame != null) MaterialTheme.colorScheme.primary else textColor) }
                 IconButton(onClick = { sheet = true }) { Icon(Icons.Outlined.Palette, "Фон", tint = textColor) }
             }
             if (!st.loaded) {
@@ -193,7 +204,23 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
                     Modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(20.dp))
                         .background((if (bg.isDark) Color(0xFF101010) else Color(0xFFFAFAFA)).copy(alpha = ns.panel))
                 else Modifier
-                LazyColumn(Modifier.weight(1f).fillMaxWidth().then(glass), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
+                val listState = rememberLazyListState()
+                val itemH = remember { mutableMapOf<Int, Int>() }
+                // прокрутка в px: высоты уже виденных блоков запоминаются, чтобы наклейки двигались вместе с текстом
+                val scrollPxState = remember {
+                    derivedStateOf {
+                        val info = listState.layoutInfo
+                        info.visibleItemsInfo.forEach { itemH[it.index] = it.size }
+                        val first = listState.firstVisibleItemIndex
+                        val avg = if (itemH.isEmpty()) 0f else itemH.values.sum().toFloat() / itemH.size
+                        var sum = 0f
+                        for (i in 0 until first) sum += (itemH[i] ?: avg.toInt()).toFloat()
+                        sum + listState.firstVisibleItemScrollOffset
+                    }
+                }
+                scrollHolder[0] = scrollPxState
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(Modifier.fillMaxSize().then(glass), state = listState, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
                     item {
                         BasicTextField(
                             value = st.title, onValueChange = vm::setTitle,
@@ -210,6 +237,9 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
                     }
                     item { Spacer(Modifier.height(160.dp)) }
                 }
+                if (ns.stickers.isNotEmpty()) StickerLayer(ns.stickers, { scrollPxState.value }, selectedSticker, { selectedSticker = it },
+                    { id, f -> vm.updateSticker(id, f) }, { id -> vm.removeSticker(id); selectedSticker = null }, Modifier.matchParentSize())
+                }
             }
             Toolbar(vm, st, textColor, media, onDraw = { onDraw("") }, onLink = { linkDialog = true })
         }
@@ -220,6 +250,7 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
     if (options) NoteOptionsSheet(vm, { options = false }, { options = false; history = true }, { options = false; onBack() })
     if (history) VersionsSheet(vm) { history = false }
     if (sheet) StyleSheet(vm, st) { sheet = false }
+    if (stickerSheet) NoteStickerSheet(vm, st, (scrollHolder[0]?.value ?: 0f) / ctx.resources.displayMetrics.density + 140f, { selectedSticker = it }) { stickerSheet = false }
 }
 
 private fun styled(text: String, spans: List<Span>): AnnotatedString = buildAnnotatedString {

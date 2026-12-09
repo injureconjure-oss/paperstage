@@ -253,8 +253,27 @@ class EditorViewModel(
         _s.update { it.copy(style = f(it.style), saving = true) }; unsaved = true; dirty.tryEmit(Unit)
     }
     fun resetStyle() {
-        _s.update { it.copy(style = NoteStyle(), backgroundId = null, saving = true) }; unsaved = true; dirty.tryEmit(Unit)
+        // наклейки, оформление карточки и внутренний фон — отдельная настройка, «стандартное оформление» их не трогает
+        _s.update { cur ->
+            val o = cur.style
+            cur.copy(style = NoteStyle(stickers = o.stickers, frame = o.frame, innerBg = o.innerBg, innerFit = o.innerFit, innerAlpha = o.innerAlpha),
+                backgroundId = null, saving = true)
+        }
+        unsaved = true; dirty.tryEmit(Unit)
     }
+
+    // ---------- стикеры ----------
+    fun addSticker(stickerId: String, y: Float): String {
+        val id = newId()
+        setStyle { it.copy(stickers = it.stickers + PlacedSticker(id, stickerId, 0.5f, y, 120f, 0f)) }
+        return id
+    }
+    fun updateSticker(id: String, f: (PlacedSticker) -> PlacedSticker) =
+        setStyle { s -> s.copy(stickers = s.stickers.map { if (it.id == id) f(it) else it }) }
+    fun removeSticker(id: String) = setStyle { s -> s.copy(stickers = s.stickers.filter { it.id != id }) }
+    fun clearStickers() = setStyle { it.copy(stickers = emptyList()) }
+    fun setFrame(stickerId: String?) = setStyle { it.copy(frame = stickerId) }
+    fun setInnerBg(stickerId: String?) = setStyle { it.copy(innerBg = stickerId) }
 
     // ---------- persistence ----------
     private fun entities(s: EditorState): Pair<NoteEntity, List<BlockEntity>> {
