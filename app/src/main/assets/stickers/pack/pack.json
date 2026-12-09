@@ -10168,5 +10168,89 @@
 "b",
 "B"
 ]
+},
+{
+"file": "green_envelope.webp",
+"name": "Зелёный конверт",
+"since": 2,
+"cat": "Коллаж",
+"tags": [
+"конверт",
+"письмо",
+"почта",
+"envelope",
+"mail",
+"винтаж"
+]
+},
+{
+"file": "green_lace_envelope.webp",
+"name": "Кружевной конверт",
+"since": 2,
+"cat": "Коллаж",
+"tags": [
+"конверт",
+"письмо",
+"почта",
+"envelope",
+"mail",
+"винтаж"
+]
+},
+{
+"file": "vintage_postal_envelope.webp",
+"name": "Старый конверт 1888",
+"since": 2,
+"cat": "Коллаж",
+"tags": [
+"конверт",
+"письмо",
+"почта",
+"envelope",
+"mail",
+"винтаж"
+]
+},
+{
+"file": "alaska_airmail_envelope.webp",
+"name": "Авиаписьмо с Аляски",
+"since": 2,
+"cat": "Коллаж",
+"tags": [
+"конверт",
+"письмо",
+"почта",
+"envelope",
+"mail",
+"винтаж"
+]
+},
+{
+"file": "kraft_parcel_red_seal.webp",
+"name": "Посылка с сургучом",
+"since": 2,
+"cat": "Коллаж",
+"tags": [
+"конверт",
+"письмо",
+"почта",
+"envelope",
+"mail",
+"винтаж"
+]
+},
+{
+"file": "postcard_twined_paris_singapore.webp",
+"name": "Открытка с бечёвкой",
+"since": 2,
+"cat": "Коллаж",
+"tags": [
+"конверт",
+"письмо",
+"почта",
+"envelope",
+"mail",
+"винтаж"
+]
 }
 ]

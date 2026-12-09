@@ -85,7 +85,7 @@ object StickerStore {
     private val _list = MutableStateFlow<List<Sticker>>(emptyList())
     val stickers: StateFlow<List<Sticker>> = _list
     /** Версия встроенного набора стикеров (assets/stickers/pack). Поднимается, когда в набор добавляют новые. */
-    private const val PACK_VER = 1
+    private const val PACK_VER = 2
     @Volatile private var packVer = 0
     @Volatile private var ready = false
     @Volatile private var appCtx: Context? = null
@@ -161,6 +161,7 @@ object StickerStore {
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
             val fn = o.getString("file")
+            if (o.optInt("since", 1) <= packVer) continue // удалённые из прошлых версий набора не возвращаем
             val id = "pack_" + fn.substringBeforeLast('.')
             if (id in have) continue
             runCatching {
