@@ -320,6 +320,7 @@ private fun Sticker(t: ThoughtEntity, source: String? = null, onOpen: (() -> Uni
         Spacer(Modifier.height(6.dp))
         if (t.text.isNotBlank()) Text(t.text, color = stickerInk, fontSize = 15.sp, lineHeight = 21.sp)
         t.photo?.let { StickerPhoto(it) }
+        t.noteId?.let { app.paper.media.ThoughtMediaClips(it, stickerInk) }
         if (noteTitle != null) Text("📝 $noteTitle", fontSize = 12.sp, color = stickerInk.copy(.75f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x22000000))
                 .let { m -> if (onNote != null) m.clickable(onClick = onNote) else m }.padding(horizontal = 8.dp, vertical = 3.dp))
