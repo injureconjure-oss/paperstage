@@ -210,6 +210,20 @@ class EditorViewModel(
             s.copy(blocks = l)
         }
     }
+    /** Расшифровка записи: обычные абзацы под аудио (и под мыслями с таймкодом) — их можно править и находить поиском. */
+    fun insertTranscript(attId: String, paragraphs: List<String>) {
+        edit { s ->
+            val i = s.blocks.indexOfFirst { it.type == BT.AUDIO && it.attachmentId == attId }
+            if (i < 0) s else {
+                var j = i + 1
+                while (j < s.blocks.size && s.blocks[j].type == BT.TIMENOTE) j++
+                val l = s.blocks.toMutableList()
+                l.addAll(j, paragraphs.map { EBlock(newId(), BT.PARAGRAPH, it) })
+                s.copy(blocks = l)
+            }
+        }
+        flush()
+    }
     /** Нотный стан для личной партитуры: ноты и рукописные пометки хранятся в тексте блока (JSON). */
     fun insertStaff(clef: String = "G") = edit { insertAfterActive(it, EBlock(newId(), BT.STAFF, StaffJson.encode(Staff(clef = clef)))) }
     fun insertTotal() = edit { insertAfterActive(it, EBlock(newId(), BT.TOTAL)) }

@@ -92,6 +92,7 @@ fun PaperNav(vm: HomeViewModel, settings: ThemeSettings, onSettings: (ThemeSetti
     val evm: EditorViewModel? = editing?.let { id ->
         viewModel<EditorViewModel>(key = "editor-$id-$openGen", factory = viewModelFactory { initializer { EditorViewModel(app.notes, id, app.prefs) } })
     }
+    SideEffect { app.paper.media.Transcriber.openNoteId = editing } // расшифровка: кому вставлять готовый текст
     val route = when { editing == null -> "home"; drawTarget != null -> "draw"; else -> "edit" }
 
     CompositionLocalProvider(LocalRequireUnlock provides requireUnlock) {

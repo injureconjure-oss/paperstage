@@ -131,6 +131,14 @@ fun EditorScreen(vm: EditorViewModel, startAction: String?, onActionDone: () -> 
     LaunchedEffect(pending, st.loaded) {
         if (st.loaded) pending.filter { it.noteId == vm.noteId }.forEach { vm.insertAttachment(it); RecorderState.consume(it.id) }
     }
+    // готовые расшифровки записей этой заметки (в том числе те, что закончились, пока она была закрыта)
+    val transcribed by Transcriber.ready.collectAsState()
+    LaunchedEffect(transcribed, st.loaded) {
+        if (st.loaded) st.blocks.filter { it.type == BT.AUDIO }.forEach { b ->
+            val id = b.attachmentId ?: return@forEach
+            Transcriber.take(ctx, vm.noteId, id)?.let { vm.insertTranscript(id, it) }
+        }
+    }
     val rec by RecorderState.state.collectAsState()
     LaunchedEffect(st.loaded, startAction) {
         if (st.loaded && startAction != null) {

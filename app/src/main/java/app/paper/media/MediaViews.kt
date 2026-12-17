@@ -325,6 +325,8 @@ private fun AudioPart(m: AttachMeta, file: File, name: String, color: Color, vm:
         loopB == null -> "A ${fmtTime(loopA!!)} → B?"
         else -> "${fmtTime(loopA!!)}–${fmtTime(loopB!!)} ✕"
     }
+    val jobs by Transcriber.states.collectAsState()
+    val job = jobs[m.id]
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(color.copy(.08f)).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.GraphicEq, null, tint = color.copy(.7f))
@@ -361,6 +363,21 @@ private fun AudioPart(m: AttachMeta, file: File, name: String, color: Color, vm:
                 speed = when (speed) { 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; 2f -> 0.75f; else -> 1f }
                 player.setPlaybackSpeed(speed)
             }) { Text(if (speed % 1f == 0f) "${speed.toInt()}x" else "${speed}x", color = color) }
+        }
+        // расшифровка: текст появится обычными абзацами под записью, сама запись остаётся
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (job == null || job is Transcriber.State.Failed) {
+                TextButton(onClick = { Transcriber.start(ctx, m) }) {
+                    Icon(Icons.Outlined.Subtitles, null, tint = color, modifier = Modifier.size(18.dp))
+                    Text("  В текст", color = color, fontSize = 12.sp)
+                }
+                if (job is Transcriber.State.Failed) Text(job.message, color = color.copy(.7f), fontSize = 12.sp, modifier = Modifier.weight(1f))
+            } else {
+                CircularProgressIndicator(Modifier.padding(start = 12.dp).size(16.dp), color = color, strokeWidth = 2.dp)
+                val label = if (job is Transcriber.State.Working) "Расшифровываю… ${job.percent}%" else "В очереди на расшифровку…"
+                Text(label, color = color.copy(.7f), fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                TextButton(onClick = { Transcriber.cancel(m.id) }) { Text("Отмена", color = color, fontSize = 12.sp) }
+            }
         }
     }
 }
