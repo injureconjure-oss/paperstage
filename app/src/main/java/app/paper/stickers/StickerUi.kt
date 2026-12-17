@@ -119,13 +119,14 @@ fun StickerLibraryContent(onPick: ((Sticker) -> Unit)?, modifier: Modifier = Mod
     val pickZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { doImport(it) }
 
     val cats = remember(all) { StickerCats.all.filter { c -> all.any { it.category == c } } + all.map { it.category }.distinct().filter { it !in StickerCats.all } }
+    val index = remember(all) { all.associate { it.id to StickerSearch.doc(it.name, it.category, it.tags) } }
     val shown = remember(all, cat, query) {
-        val q = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
-        val base = all.filter { s ->
-            val inCat = when (cat) { CAT_ALL -> true; CAT_FAV -> s.fav; CAT_RECENT -> s.usedAt > 0; else -> s.category == cat }
-            inCat && q.all { t -> s.name.lowercase().contains(t) || s.category.lowercase().contains(t) || s.tags.any { it.contains(t) } }
+        val inCat = all.filter { s ->
+            when (cat) { CAT_ALL -> true; CAT_FAV -> s.fav; CAT_RECENT -> s.usedAt > 0; else -> s.category == cat }
         }
-        if (cat == CAT_RECENT) base.sortedByDescending { it.usedAt }.take(40) else base.sortedBy { it.addedAt }
+        val ordered = if (cat == CAT_RECENT) inCat.sortedByDescending { it.usedAt } else inCat.sortedBy { it.addedAt }
+        val found = StickerSearch.filter(ordered, query) { index.getValue(it.id) }
+        if (cat == CAT_RECENT) found.take(40) else found
     }
 
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -156,6 +157,7 @@ fun StickerLibraryContent(onPick: ((Sticker) -> Unit)?, modifier: Modifier = Mod
         if (shown.isEmpty()) {
             Text(if (all.isEmpty()) "Библиотека пуста. Добавьте картинки или ZIP-архив." else "Ничего не найдено.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
+            if (cat != CAT_ALL && query.isNotBlank()) TextButton(onClick = { cat = CAT_ALL }) { Text("Искать во всех категориях") }
         }
         LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.weight(1f, fill = true).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -169,7 +171,7 @@ fun StickerLibraryContent(onPick: ((Sticker) -> Unit)?, modifier: Modifier = Mod
                             tint = if (s.fav) Color(0xFFE8A317) else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.align(Alignment.TopEnd).size(26.dp).clip(RoundedCornerShape(13.dp)).clickable { StickerStore.toggleFav(s.id) }.padding(3.dp))
                     }
-                    Text(s.name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(s.name, style = MaterialTheme.typography.labelSmall, minLines = 2, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }

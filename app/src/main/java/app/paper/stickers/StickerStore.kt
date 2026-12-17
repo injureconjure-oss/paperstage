@@ -85,7 +85,7 @@ object StickerStore {
     private val _list = MutableStateFlow<List<Sticker>>(emptyList())
     val stickers: StateFlow<List<Sticker>> = _list
     /** Версия встроенного набора стикеров (assets/stickers/pack). Поднимается, когда в набор добавляют новые. */
-    private const val PACK_VER = 3
+    private const val PACK_VER = 4
     @Volatile private var packVer = 0
     @Volatile private var ready = false
     @Volatile private var appCtx: Context? = null
@@ -143,6 +143,7 @@ object StickerStore {
                 }
             }
             if (packVer < PACK_VER) {
+                if (packVer in 1..3) runCatching { relabelPack(c, out) }
                 runCatching { seedPack(c, out) }
                 packVer = PACK_VER
             }
@@ -173,6 +174,37 @@ object StickerStore {
                     normTags(List(tg.length()) { tg.getString(it) }), false, 0L, sha1(bytes), now + 1000 + i))
                 have.add(id)
             }
+        }
+    }
+
+    /**
+     * В версии 4 весь набор подписан заново. Обновляет подписи уже установленных стикеров,
+     * а то, что пользователь менял сам (название, категорию, свои и убранные теги), сохраняет.
+     * assets/stickers/pack_v3.json — прежние подписи, нужны, чтобы отличить правки пользователя.
+     */
+    private fun relabelPack(c: Context, out: MutableList<Sticker>) {
+        fun read(path: String): Map<String, JSONObject> {
+            val a = JSONArray(c.assets.open(path).use { String(it.readBytes(), Charsets.UTF_8) })
+            return (0 until a.length()).map { a.getJSONObject(it) }.associateBy { "pack_" + it.getString("file").substringBeforeLast('.') }
+        }
+        fun tagsOf(o: JSONObject): List<String> {
+            val a = o.optJSONArray("tags") ?: JSONArray()
+            return normTags(List(a.length()) { a.getString(it) })
+        }
+        val before = read("stickers/pack_v3.json")
+        val now = read("stickers/pack/pack.json")
+        for (i in out.indices) {
+            val s = out[i]
+            val old = before[s.id] ?: continue
+            val new = now[s.id] ?: continue
+            val oldTags = tagsOf(old)
+            val removed = oldTags - s.tags.toSet()
+            val added = s.tags - oldTags.toSet()
+            out[i] = s.copy(
+                name = if (s.name == old.optString("name")) new.optString("name", s.name) else s.name,
+                category = if (s.category == old.optString("cat")) new.optString("cat", s.category) else s.category,
+                tags = (tagsOf(new) - removed.toSet() + added).distinct()
+            )
         }
     }
 
